@@ -291,7 +291,12 @@ public class BaseAction : IBaseAction
 			return false;
 		}
 
-		return actionManager->UseAction(ActionType.Action, adjustId, targetId);
+		var used = actionManager->UseAction(ActionType.Action, adjustId, targetId);
+		if (used && DataCenter.IsPvP && adjustId == (uint)ActionID.WildfirePvP)
+		{
+			MchPvPWildfire.RecordWildfireUse(targetId);
+		}
+		return used;
 	}
 
 	/// <inheritdoc/>

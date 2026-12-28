@@ -469,6 +469,30 @@ public static partial class StatusHelper
 		return false;
 	}
 
+	internal static bool TryGetOwnPvPWildfire(IBattleChara? battleChara, out int hits, out float remaining)
+	{
+		hits = 0;
+		remaining = 0;
+		if (battleChara == null || !battleChara.IsValid() || Player.Object == null)
+		{
+			return false;
+		}
+
+		var playerId = Player.Object.GameObjectId;
+		var statuses = battleChara.GetStatuses();
+		foreach (ref readonly var status in statuses)
+		{
+			if (status.StatusId == (ushort)StatusID.Wildfire_1323 && IsFromPlayer(status, playerId))
+			{
+				hits = (int)status.Param;
+				remaining = status.RemainingTime;
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	private static long _ownedIdsTick = long.MinValue;
 	private static ulong _ownedIdsPlayerId;
 	private static readonly HashSet<uint> _ownedIds = [];

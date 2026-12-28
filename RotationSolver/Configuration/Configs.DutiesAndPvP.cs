@@ -361,5 +361,123 @@ internal partial class Configs
 		 Filter = DutySpecificPvP)]
 	private static readonly bool _pvpAllowSprintWithoutTarget = true;
 
+	[Node("duties.pvp")]
+	[ConditionBool, UI("Auto-use PvP limit break",
+		Description = "Automatically use supported PvP limit breaks (Marksman's Spite on MCH, Soul Resonance on BLM).",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _autoUsePvPLimitBreak = true;
+
+	[Node("duties.pvp")]
+	[UI("PvP kill-priority & LB HP threshold",
+		Description = "Enemies at or below this HP% are prioritized for kills, finishers, and PvP limit breaks.",
+		Filter = DutySpecificPvP)]
+	[Range(0.1f, 0.9f, ConfigUnitType.Percent, 0.01f)]
+	public float PvPKillPriorityThreshold { get; set; } = 0.35f;
+
+	[Node("duties.pvp")]
+	[UI("MCH limit break HP threshold",
+		Description = "Machinist uses Marksman's Spite on enemies at or below this HP%. It is higher because the damage lands after a delay.",
+		Filter = DutySpecificPvP)]
+	[Range(0.1f, 0.9f, ConfigUnitType.Percent, 0.01f)]
+	public float MchPvPLimitBreakThreshold { get; set; } = 0.60f;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("MCH: use limit break as Wildfire finisher",
+		Description = "Prefer Marksman's Spite on your Wildfire target when it has 2 or 3 hits, even above the normal MCH limit break threshold.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _mchPvPWildfireLimitBreak = true;
+
+	[Node("duties.pvp")]
+	[UI("MCH Wildfire limit break HP cap",
+		Description = "Maximum target HP% for using Marksman's Spite as a Wildfire finisher.",
+		Filter = DutySpecificPvP)]
+	[Range(0.1f, 1f, ConfigUnitType.Percent, 0.01f)]
+	public float MchPvPWildfireLimitBreakCap { get; set; } = 0.80f;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("MCH: save Eagle Eye Shot for finishers and Wildfire",
+		Description = "Use Eagle Eye Shot on low-HP enemies (Guarded ones first) and to add hits to your Wildfire. Turn off to restore the original Eagle Eye Shot behavior.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _mchPvPSmartEagleEyeShot = true;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("MCH: use Bravery before limit break",
+		Description = "Save Bravery and use it on yourself right before Marksman's Spite.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _mchPvPBraveryBeforeLimitBreak = true;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("Stick to Wildfire target",
+		Description = "Machinist PvP attacks stay on the enemy affected by your Wildfire until it ends or the enemy can no longer be attacked.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _mchPvPStickToWildfire = true;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("MCH: start Wildfire on the lowest HP% enemy",
+		Description = "Apply Wildfire to the available enemy with the lowest HP percentage in range, preferring enemy players.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _mchPvPWildfireLowestTarget = true;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("MCH: restrict Wildfire start targets",
+		Description = "Only start Wildfire on a target within the max start range and at or above the minimum start HP. Enemy players are preferred; non-player targets such as tomeliths are used only when no enemy player is valid.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _mchPvPRestrictWildfireStart = true;
+
+	[Node("duties.pvp")]
+	[UI("MCH Wildfire max start range",
+		Description = "Wildfire is only started on targets within this distance.",
+		Filter = DutySpecificPvP)]
+	[Range(5f, 25f, ConfigUnitType.Yalms, 1f)]
+	public float MchPvPWildfireMaxStartRange { get; set; } = 20f;
+
+	[Node("duties.pvp")]
+	[UI("MCH Wildfire minimum start HP",
+		Description = "Wildfire is not started on targets below this HP%.",
+		Filter = DutySpecificPvP)]
+	[Range(0f, 0.9f, ConfigUnitType.Percent, 0.01f)]
+	public float MchPvPWildfireMinStartHp { get; set; } = 0.20f;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("MCH: don't limit break nearly dead enemies",
+		Description = "Never fire Marksman's Spite at an enemy below the MCH limit break minimum HP, because someone else usually kills them before the shot lands.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _mchPvPLimitBreakMinimumHp = true;
+
+	[Node("duties.pvp")]
+	[UI("MCH limit break minimum HP",
+		Description = "Enemies below this HP% are not targeted by Marksman's Spite.",
+		Filter = DutySpecificPvP)]
+	[Range(0f, 0.5f, ConfigUnitType.Percent, 0.01f)]
+	public float MchPvPLimitBreakMinHp { get; set; } = 0.15f;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("MCH: Eagle Eye Shot targets players only",
+		Description = "Eagle Eye Shot is only used on enemy players, never on tomeliths or other objects.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _mchPvPEagleEyePlayersOnly = true;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("Don't attack Samurai under Chiten",
+		Description = "Single-target actions will not target a Samurai who has Hissatsu: Chiten (status 1240), so you don't get Kuzushi. AoE actions are not changed.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _pvpDontAttackSamuraiUnderChiten = true;
+	[Node("duties.pvp")]
+	[ConditionBool, UI("PvP limit breaks target players only",
+		Description = "PvP limit breaks only target enemy players, never crystals, tomeliths, objectives, or other non-player targets. Black Mage Soul Resonance only counts nearby enemy players.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _pvpLimitBreakPlayersOnly = true;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("Prefer instant actions to secure kills",
+		Description = "When the current target or a nearby enemy player is at or below the PvP kill-priority threshold, use instant damage instead of actions with a cast time. If no instant is ready, the cast is still used.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _pvpPreferInstantsToSecureKills = true;
+	[Node("duties.pvp")]
+	[ConditionBool, UI("Intercept Guard presses in PvP",
+		Description = "When you press Guard in PvP, RSR catches the press and uses Guard next, ahead of its own rotation. Other PvP presses are not intercepted.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _interceptGuardInPvP = true;
+
 	#endregion
 }

@@ -733,8 +733,23 @@ public partial struct ActionTargetInfo
 
 		IBattleChara? FindHostileRaw()
 		{
+			if (battleChara == null)
+			{
+				return null;
+			}
+
+			if (DataCenter.IsPvP)
+			{
+				var killThreshold = Service.Config.PvPKillPriorityThreshold;
+				var killTarget = MinBy(battleChara, LowHpPercentCompare, c => c.MaxHp > 0 && HpPercent(c) <= killThreshold);
+				if (killTarget != null)
+				{
+					return killTarget;
+				}
+			}
+
 			var sort = commandTargeting.HasValue || IsSortType(effectiveType) ? effectiveType : ToTargetType(DataCenter.TargetingType);
-			return battleChara == null ? null : PickByTargeting(battleChara, sort);
+			return PickByTargeting(battleChara, sort);
 		}
 
 		IBattleChara? FindBeAttackedTarget()

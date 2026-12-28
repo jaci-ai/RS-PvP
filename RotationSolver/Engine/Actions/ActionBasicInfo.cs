@@ -453,6 +453,21 @@ public readonly struct ActionBasicInfo
 			return false;
 		}
 
+		if (IsPvPLimitBreak)
+		{
+			var uiState = UIState.Instance();
+			if (uiState == null)
+			{
+				return false;
+			}
+
+			var lb = &uiState->LimitBreakController;
+			if (lb->BarUnits == 0 || lb->CurrentUnits < lb->BarUnits)
+			{
+				return false;
+			}
+		}
+
 		if (!IsActionEnabled())
 		{
 			return false;
@@ -475,7 +490,7 @@ public readonly struct ActionBasicInfo
 		}
 
 		var actionManager = ActionManager.Instance();
-		if (!_action.Setting.IgnoresBadStatus && (IsRealGCD || IsAbility)
+		if (!_action.Setting.IgnoresBadStatus && (IsRealGCD || IsAbility || IsPvPLimitBreak)
 			&& (actionManager == null || Array.IndexOf(ConfigurationHelper.BadStatusAction, (ActionStatus)actionManager->GetActionStatus(ActionType.Action, AdjustedID)) >= 0))
 		{
 			return false;

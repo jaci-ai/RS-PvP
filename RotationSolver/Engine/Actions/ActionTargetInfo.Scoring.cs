@@ -36,8 +36,53 @@ public partial struct ActionTargetInfo
 
 		var targets = canTargets as List<IBattleChara> ?? [.. canTargets];
 
+		var minCount = Math.Max(0, aoeCount);
+		if (DataCenter.IsPvP && !action.Setting.IsFriendly)
+		{
+			var killThreshold = Service.Config.PvPKillPriorityThreshold;
+			List<IBattleChara> killBest = [];
+			var bestKillHp = float.MaxValue;
+			var bestKillCount = minCount;
+
+			foreach (var t in targets)
+			{
+				var count = GetCanTargetCount(t, canAffects);
+				if (count < minCount)
+				{
+					continue;
+				}
+
+				var minSubHp = GetLowestKillTargetHpPercent(t, canAffects, killThreshold);
+				if (minSubHp > killThreshold)
+				{
+					continue;
+				}
+
+				if (minSubHp < bestKillHp - 0.0001f || (Math.Abs(minSubHp - bestKillHp) <= 0.0001f && count > bestKillCount))
+				{
+					bestKillHp = minSubHp;
+					bestKillCount = count;
+					killBest.Clear();
+					killBest.Add(t);
+				}
+				else if (Math.Abs(minSubHp - bestKillHp) <= 0.0001f && count == bestKillCount)
+				{
+					killBest.Add(t);
+				}
+			}
+
+			if (killBest.Count > 0)
+			{
+				for (var i = 0; i < killBest.Count; i++)
+				{
+					yield return killBest[i];
+				}
+				yield break;
+			}
+		}
+
 		List<IBattleChara> best = [];
-		var bestCount = Math.Max(0, aoeCount);
+		var bestCount = minCount;
 
 		foreach (var t in targets)
 		{
@@ -59,6 +104,41 @@ public partial struct ActionTargetInfo
 		{
 			yield return best[i];
 		}
+	}
+
+	private readonly float GetLowestKillTargetHpPercent(IBattleChara center, IEnumerable<IBattleChara> canAffects, float threshold)
+	{
+		var lowest = float.MaxValue;
+		foreach (var t in canAffects)
+		{
+			if (center != t && !GetCanTarget(center, t))
+			{
+				continue;
+			}
+
+			if (t.MaxHp == 0)
+			{
+				continue;
+			}
+
+			if (!action.Setting.IgnoreGuard && t.HasStatus(false, StatusID.Guard))
+			{
+				continue;
+			}
+
+			if (!Service.Config.IgnorePvPInvincibility && t.HasInvincibleStatus())
+			{
+				continue;
+			}
+
+			var ratio = (float)t.CurrentHp / t.MaxHp;
+			if (ratio <= threshold && ratio < lowest)
+			{
+				lowest = ratio;
+			}
+		}
+
+		return lowest;
 	}
 
 	private readonly int GetCanTargetCount(IBattleChara target, IEnumerable<IBattleChara> canAffects)

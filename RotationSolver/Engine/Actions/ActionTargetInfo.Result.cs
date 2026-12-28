@@ -119,6 +119,30 @@ public partial struct ActionTargetInfo
 			return commandResult;
 		}
 
+		if (DataCenter.IsPvP && DataCenter.Job == ECommons.ExcelServices.Job.MCH
+			&& Service.Config.MchPvPStickToWildfire && !action.Setting.IsFriendly
+			&& MchPvPWildfire.IsLockedAction(action.Info.ID))
+		{
+			var wildfire = MchPvPWildfire.FindActiveTarget();
+			if (wildfire != null)
+			{
+				var distance = MchPvPWildfire.RangeDistance(wildfire);
+				// Short-range weaponskills stay locked while the Wildfire target is within normal 25y range.
+				if (distance <= Math.Max(Range, 25f))
+				{
+					List<IBattleChara> lockedTargets = [];
+					foreach (var candidate in canTargets)
+					{
+						if (candidate.GameObjectId == wildfire.GameObjectId)
+						{
+							lockedTargets.Add(candidate);
+						}
+					}
+					canTargets = lockedTargets;
+				}
+			}
+		}
+
 		if (IsTargetArea)
 		{
 			return FindTargetArea(canTargets, canAffects, Range, Player.Object, targetOverride, skipAoeCheck);
@@ -126,7 +150,44 @@ public partial struct ActionTargetInfo
 
 		List<IBattleChara> targetsList = [.. GetMostCanTargetObjects(canTargets, canAffects, skipAoeCheck ? 0 : action.Config.AoeCount)];
 
-		var target = FindTargetByType(targetsList, type, action.Config.AutoHealRatio, action.Setting.SpecialType, targetOverride, action.Setting.IsFriendly, commandTarget?.TargetingType);
+		if (DataCenter.IsPvP && DataCenter.Job == ECommons.ExcelServices.Job.MCH
+			&& (ActionID)action.Info.ID == ActionID.WildfirePvP)
+		{
+			MchPvPWildfire.RestrictStartTargets(targetsList);
+		}
+
+		IBattleChara? target = null;
+		if (DataCenter.IsPvP && DataCenter.Job == ECommons.ExcelServices.Job.MCH
+			&& Service.Config.MchPvPWildfireLowestTarget && commandTarget == null
+			&& (ActionID)action.Info.ID == ActionID.WildfirePvP)
+		{
+			// Burst target: enemy players first, then the lowest HP percentage.
+			foreach (var candidate in targetsList)
+			{
+				if (!MchPvPWildfire.IsAttackable(candidate) || candidate.MaxHp == 0)
+				{
+					continue;
+				}
+
+				if (target == null)
+				{
+					target = candidate;
+					continue;
+				}
+
+				var candidatePlayer = candidate is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter;
+				var targetPlayer = target is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter;
+				if ((candidatePlayer && !targetPlayer)
+					|| (candidatePlayer == targetPlayer && candidate.GetHealthRatio() < target.GetHealthRatio()))
+				{
+					target = candidate;
+				}
+			}
+		}
+		else
+		{
+			target = FindTargetByType(targetsList, type, action.Config.AutoHealRatio, action.Setting.SpecialType, targetOverride, action.Setting.IsFriendly, commandTarget?.TargetingType);
+		}
 		if (target == null)
 		{
 			return null;
@@ -229,7 +290,8 @@ public partial struct ActionTargetInfo
 		{
 			var t = enumerator.Current;
 			var tHealthRatio = ObjectHelper.GetHealthRatio(t);
-			if ((target == null || tHealthRatio > targetHealthRatio)
+			var isBetter = target == null || (DataCenter.IsPvP ? tHealthRatio < targetHealthRatio : tHealthRatio > targetHealthRatio);
+			if (isBetter
 				&& ObjectHelper.TrySnapToGround(t.Position, out var ground, below: HostileGroundDepth))
 			{
 				target = t;

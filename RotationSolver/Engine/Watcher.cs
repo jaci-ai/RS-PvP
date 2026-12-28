@@ -220,6 +220,10 @@ public static class Watcher
 			var tar = set.Target;
 
 			DataCenter.AddActionRec(action!.Value);
+			if (DataCenter.IsPvP && action.Value.RowId == (uint)ActionID.WildfirePvP && tar != null)
+			{
+				MchPvPWildfire.RecordWildfireUse(tar.GameObjectId);
+			}
 
 			if (Service.Config.InDebug)
 			{

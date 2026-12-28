@@ -99,6 +99,16 @@ public partial struct ActionTargetInfo(IBaseAction action)
 
 			if (!DataCenter.IsManual || IsTargetFriendly || target.GameObjectId == Svc.Targets.Target?.GameObjectId || target.GameObjectId == Player.Object.GameObjectId)
 			{
+				if (PvPKillSecure.LimitBreakPlayersOnly && action.Info.IsPvPLimitBreak && target is not IPlayerCharacter)
+				{
+					continue;
+				}
+
+				if (IsSingleTarget && !IsTargetArea && !IsTargetFriendly && PvPChiten.ShouldAvoid(target))
+				{
+					continue;
+				}
+
 				if ((IsTargetFriendly || TargetOnScreen(target)) && CanUseTo(target) && action.Setting.CanTarget(target) && (targetFilter?.Invoke(target) ?? true)
 					&& (!config.MinHPFeature || target.GetHealthRatio() > config.MinHPPercent))
 				{

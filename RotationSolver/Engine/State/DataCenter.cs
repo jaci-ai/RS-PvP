@@ -249,6 +249,18 @@ internal static partial class DataCenter
 				if (NextActs.Count > 0)
 				{
 					next = NextActs[0];
+					if (DataCenter.IsPvP && Service.Config.InterceptGuardInPvP)
+					{
+						for (var i = 0; i < NextActs.Count; i++)
+						{
+							var queued = NextActs[i];
+							if (queued.DeadTime >= DateTime.Now && (queued.Act.ID == (uint)ActionID.GuardPvP || queued.Act.ID == (uint)ActionID.GuardPvP_29735))
+							{
+								next = queued;
+								break;
+							}
+						}
+					}
 				}
 
 				while (next != null && NextActs.Count > 0 &&
