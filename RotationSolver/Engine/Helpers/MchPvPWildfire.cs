@@ -51,7 +51,7 @@ internal static class MchPvPWildfire
 			var candidate = targets[i];
 			if (candidate.MaxHp == 0
 				|| candidate.DistanceToPlayer() > maxRange
-				|| candidate.GetHealthRatio() < minHp)
+				|| PvPPressure.RawRatio(candidate) <= minHp)
 			{
 				targets.RemoveAt(i);
 			}
@@ -119,6 +119,12 @@ internal static class MchPvPWildfire
 
 	internal static bool IsLockedAction(uint id)
 	{
+		// Eagle Eye Shot finishers may leave the Wildfire target to take a kill.
+		if ((ActionID)id == ActionID.EagleEyeShotPvP && Service.Config.MchPvPSmartEagleEyeShot)
+		{
+			return false;
+		}
+
 		return id == MarksmansSpiteId || (ActionID)id is ActionID.BlastChargePvP or ActionID.BlazingShotPvP
 			or ActionID.ScattergunPvP or ActionID.DrillPvP or ActionID.BioblasterPvP
 			or ActionID.AirAnchorPvP or ActionID.ChainSawPvP or ActionID.FullMetalFieldPvP

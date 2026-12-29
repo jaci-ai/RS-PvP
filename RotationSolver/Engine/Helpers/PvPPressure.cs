@@ -1,6 +1,8 @@
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using ECommons.DalamudServices;
+using ECommons.ExcelServices;
 using ECommons.GameHelpers;
+using FFXIVClientStructs.FFXIV.Client.Game;
 using ECommons.Hooks.ActionEffectTypes;
 using ECommons.Logging;
 
@@ -24,6 +26,7 @@ internal static class PvPPressure
 
 	private static readonly Dictionary<ulong, Entry> _entries = [];
 	private static long _lastSample;
+	private static long _threatUntil;
 	private static bool _errorLogged;
 
 	internal static float RawRatio(IBattleChara? c)
@@ -62,12 +65,20 @@ internal static class PvPPressure
 			var source = set.Source.GameObjectId;
 			var now = Environment.TickCount64;
 			var friendlyOnly = (action.CanTargetAlly || action.CanTargetParty) && !action.CanTargetHostile;
+			var hostileLimitBreak = action.ActionCategory.RowId == (uint)ActionCate.LimitBreak_15 && action.CanTargetHostile
+				&& action.RowId != MchPvPWildfire.MarksmansSpiteId;
 			foreach (var effect in set.TargetEffects)
 			{
 				var target = effect.TargetID;
 				if (target == source || target == 0 || target >= 0x40000000)
 				{
 					continue;
+				}
+
+				// Other hostile limit breaks (Meteodrive, Seiton Tenchu, Zantetsuken...) announce themselves with an empty effect.
+				if (hostileLimitBreak && (byte)effect[0].type == 0 && target == Player.Object?.GameObjectId)
+				{
+					_threatUntil = now + 2000;
 				}
 
 				var attack = false;
@@ -109,6 +120,7 @@ internal static class PvPPressure
 	{
 		if (!DataCenter.IsPvP)
 		{
+			_threatUntil = 0;
 			if (_entries.Count > 0)
 			{
 				_entries.Clear();
@@ -200,6 +212,12 @@ internal static class PvPPressure
 			&& e.LimitBreakSource != exclude
 			&& Environment.TickCount64 - e.LimitBreakTick <= IncomingLimitBreakMs;
 	}
+
+	// Any enemy limit break on its way to the local player.
+	internal static bool IsLimitBreakIncomingOnPlayer(IBattleChara player)
+	{
+		return HasIncomingLimitBreak(player, player.GameObjectId) || Environment.TickCount64 < _threatUntil;
+	}
 }
 
 internal static class MchPvPLimitBreak
@@ -208,6 +226,89 @@ internal static class MchPvPLimitBreak
 	private const float DropWeight = 0.75f;
 	private const float MinProjectedHp = 0.15f;
 	private const float IdealProjectedHp = 0.40f;
+
+	private static long _usedUntil;
+	private static long _firstFail;
+	private static long _backoffUntil;
+	private static long _lastCancel;
+	private static uint _urgentId;
+
+	// Firing Marksman's Spite locks the player out of other actions for about 3 seconds.
+	internal static bool ShouldHold()
+	{
+		if (!DataCenter.IsPvP || !Service.Config.MchPvPHoldLimitBreakUnderPressure)
+		{
+			return false;
+		}
+
+		var player = Player.Object;
+		if (player == null)
+		{
+			return false;
+		}
+
+		return PvPPressure.IsLimitBreakIncomingOnPlayer(player)
+			|| PvPPressure.Attackers(player, player.GameObjectId) >= Service.Config.MchPvPHoldLimitBreakAttackers;
+	}
+
+	internal static bool PriorityReady
+	{
+		get
+		{
+			var now = Environment.TickCount64;
+			return DataCenter.IsPvP && Service.Config.MchPvPLimitBreakPriority && now >= _usedUntil && now >= _backoffUntil;
+		}
+	}
+
+	// Marks the action chosen by the priority path (the limit break, or Bravery right before it).
+	internal static void SetUrgent(uint id)
+	{
+		_urgentId = id;
+	}
+
+	internal static bool IsUrgent(IAction? action)
+	{
+		return action != null && _urgentId != 0 && action.ID == _urgentId && PriorityReady;
+	}
+
+	internal static void OnUse(bool used)
+	{
+		var now = Environment.TickCount64;
+		if (used)
+		{
+			_usedUntil = now + 1000;
+			_firstFail = 0;
+		}
+		else if (_firstFail == 0 || now - _firstFail > 3000)
+		{
+			_firstFail = now;
+		}
+		else if (now - _firstFail > 700)
+		{
+			// Don't let a limit break the game keeps refusing block the rest of the rotation.
+			_firstFail = 0;
+			_backoffUntil = now + 1500;
+		}
+	}
+
+	internal static unsafe bool TryBeginCastCancel()
+	{
+		var now = Environment.TickCount64;
+		var am = ActionManager.Instance();
+		if (now - _lastCancel < 2000 || am == null)
+		{
+			return false;
+		}
+
+		var status = (ActionStatus)am->GetActionStatus(ActionType.Action, MchPvPWildfire.MarksmansSpiteId);
+		if (Array.IndexOf(ConfigurationHelper.BadStatus, status) >= 0)
+		{
+			return false;
+		}
+
+		_lastCancel = now;
+		return true;
+	}
 
 	internal static float Projected(IBattleChara t)
 	{
@@ -222,6 +323,12 @@ internal static class MchPvPLimitBreak
 		}
 
 		if (PvPKillSecure.LimitBreakPlayersOnly && !MchPvPWildfire.IsPlayer(t))
+		{
+			return false;
+		}
+
+		// Hard cap for every path, including the re-check right before firing.
+		if (PvPPressure.RawRatio(t) > Service.Config.MchPvPLimitBreakThreshold)
 		{
 			return false;
 		}
@@ -265,5 +372,49 @@ internal static class MchPvPLimitBreak
 			}
 		}
 		return best;
+	}
+}
+
+internal static class MchPvPEagleEye
+{
+	// How far above finisher HP an enemy must be before optional Wildfire use is allowed.
+	private const float SoonMargin = 0.20f;
+
+	internal static bool IsAlive(IBattleChara? t)
+	{
+		return t != null && PvPPressure.IsAlive(t) && MchPvPWildfire.IsAttackable(t) && !PvPChiten.ShouldAvoid(t);
+	}
+
+	// Focused targets are welcome: taking the kill from other attackers is intended.
+	internal static bool IsFinisher(IBattleChara? t)
+	{
+		return IsAlive(t) && MchPvPWildfire.IsPlayer(t) && PvPPressure.RawRatio(t) <= Service.Config.MchPvPEagleEyeFinisherHp;
+	}
+
+	internal static IBattleChara? Pick(List<IBattleChara> targets)
+	{
+		IBattleChara? best = null;
+		foreach (var t in targets)
+		{
+			if (IsAlive(t) && (best == null || t.CurrentHp < best.CurrentHp))
+			{
+				best = t;
+			}
+		}
+		return best;
+	}
+
+	internal static bool IsFinisherLikelySoon(float range)
+	{
+		var limit = Service.Config.MchPvPEagleEyeFinisherHp + SoonMargin;
+		foreach (var t in DataCenter.AllHostileTargets)
+		{
+			if (t != null && MchPvPWildfire.IsPlayer(t) && t.CurrentHp > 0 && PvPPressure.RawRatio(t) <= limit
+				&& MchPvPWildfire.RangeDistance(t) <= range)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 }

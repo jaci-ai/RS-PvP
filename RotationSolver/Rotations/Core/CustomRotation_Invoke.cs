@@ -279,10 +279,16 @@ public partial class CustomRotation
 			}
 
 			IBaseAction.TargetOverride = null;
+			MchPvPLimitBreak.SetUrgent(0);
 
 			if (TryPriorityPvPGuard(out var guard))
 			{
 				return guard;
+			}
+
+			if (TryPriorityPvPLimitBreak(out var limitBreak))
+			{
+				return limitBreak;
 			}
 
 			gcdAction = GCD();

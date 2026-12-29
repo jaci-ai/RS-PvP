@@ -630,6 +630,64 @@ public partial class CustomRotation
 			&& GuardPvP.IsEnabled && GuardPvP.Cooldown.HasOneCharge && (Player?.TimeAlive() ?? 0f) > 1f && PvPGuard.TryBeginCastCancel();
 	}
 
+	// Limit break ahead of GCDs, but behind Guard, Purify and Recuperate.
+	private bool TryPriorityPvPLimitBreak(out IAction? act)
+	{
+		act = null;
+		if (!MchPvPLimitBreak.PriorityReady || !CanPrioritizePvPLimitBreak())
+		{
+			return false;
+		}
+
+		if (!SelectPriorityPvPLimitBreak(out act) || act == null)
+		{
+			act = null;
+			return false;
+		}
+
+		if (TryPvPEmergency(out _))
+		{
+			act = null;
+			return false;
+		}
+
+		MchPvPLimitBreak.SetUrgent(act.ID);
+		return true;
+	}
+
+	private bool CanPrioritizePvPLimitBreak()
+	{
+		return DataCenter.IsPvP && Service.Config.UseAbility && !HoldAutomaticAbilities
+			&& !DataCenter.MergedStatus.HasFlag(AutoStatus.NoCasting)
+			&& !(Service.Config.PvpGuardControl && HasPVPGuard)
+			&& DataCenter.CommandNextAction == null;
+	}
+
+	private protected virtual bool SelectPriorityPvPLimitBreak(out IAction? act)
+	{
+		act = null;
+		return false;
+	}
+
+	internal bool WantsCastCancelForLimitBreak()
+	{
+		if (!MchPvPLimitBreak.PriorityReady || !IsEnabled || !CanPrioritizePvPLimitBreak())
+		{
+			return false;
+		}
+
+		IBaseAction.ResetOverrides();
+		IBaseAction.IgnoreClipping = true;
+		try
+		{
+			return SelectPriorityPvPLimitBreak(out var act) && act != null && MchPvPLimitBreak.TryBeginCastCancel();
+		}
+		finally
+		{
+			IBaseAction.ResetOverrides();
+		}
+	}
+
 	private bool TryPvPEmergency(out IAction? act)
 	{
 		act = null;

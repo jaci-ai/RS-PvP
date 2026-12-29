@@ -297,11 +297,18 @@ public class BaseAction : IBaseAction
 			if (Info.IsPvPLimitBreak && DataCenter.CommandNextAction?.ID != ID)
 			{
 				var live = Svc.Objects.SearchById(targetId) as IBattleChara;
-				if (ID == MchPvPWildfire.MarksmansSpiteId ? !MchPvPLimitBreak.IsValidTarget(live)
+				if (ID == MchPvPWildfire.MarksmansSpiteId ? MchPvPLimitBreak.ShouldHold() || !MchPvPLimitBreak.IsValidTarget(live)
 					: targetId != Player.Object.GameObjectId && !PvPPressure.IsAlive(live))
 				{
 					return false;
 				}
+			}
+
+			if ((ActionID)ID == ActionID.EagleEyeShotPvP && DataCenter.Job == ECommons.ExcelServices.Job.MCH
+				&& Service.Config.MchPvPSmartEagleEyeShot && DataCenter.CommandNextAction?.ID != ID
+				&& !MchPvPEagleEye.IsAlive(Svc.Objects.SearchById(targetId) as IBattleChara))
+			{
+				return false;
 			}
 
 			if (PvPGuard.IsGuard(ID) && adjustId != (uint)ActionID.GuardPvP && DataCenter.CommandNextAction?.ID != ID)
@@ -318,6 +325,10 @@ public class BaseAction : IBaseAction
 		else if (adjustId == (uint)ActionID.GuardPvP)
 		{
 			PvPGuard.OnAutoFail();
+		}
+		if (DataCenter.IsPvP && (ID == MchPvPWildfire.MarksmansSpiteId || (!used && MchPvPLimitBreak.IsUrgent(this))))
+		{
+			MchPvPLimitBreak.OnUse(used);
 		}
 		if (used && DataCenter.IsPvP && adjustId == (uint)ActionID.WildfirePvP)
 		{

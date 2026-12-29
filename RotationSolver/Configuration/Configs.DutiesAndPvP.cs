@@ -400,29 +400,54 @@ internal partial class Configs
 
 	[Node("duties.pvp")]
 	[UI("MCH limit break HP threshold",
-		Description = "Machinist uses Marksman's Spite on enemies at or below this HP%. It is higher because the damage lands after a delay.",
+		Description = "Machinist only uses Marksman's Spite on enemies at or below this HP%. This cap also applies to the Wildfire finisher.",
 		Filter = DutySpecificPvP)]
 	[Range(0.1f, 0.9f, ConfigUnitType.Percent, 0.01f)]
-	public float MchPvPLimitBreakThreshold { get; set; } = 0.60f;
+	public float MchPvPLimitBreakThreshold { get; set; } = 0.50f;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("MCH: fire limit break immediately",
+		Description = "When Marksman's Spite is ready and has a valid target, use it before GCDs, outside the usual weave window, and by cancelling an attack cast such as Blast Charge. Guard, Purify and Recuperate still go first.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _mchPvPLimitBreakPriority = true;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("MCH: hold limit break under pressure",
+		Description = "Don't fire Marksman's Spite while an enemy limit break is coming at you or several enemies are attacking you, because firing it locks you out of other actions for about 3 seconds.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _mchPvPHoldLimitBreakUnderPressure = true;
+
+	[Node("duties.pvp")]
+	[UI("MCH: hold limit break at this many attackers on you",
+		Description = "Number of different enemies that attacked you in the last 2 seconds.",
+		Filter = DutySpecificPvP)]
+	[Range(1, 12, ConfigUnitType.None, 1f)]
+	public int MchPvPHoldLimitBreakAttackers { get; set; } = 3;
 
 	[Node("duties.pvp")]
 	[ConditionBool, UI("MCH: use limit break as Wildfire finisher",
-		Description = "Prefer Marksman's Spite on your Wildfire target when it has 2 or 3 hits, even above the normal MCH limit break threshold.",
+		Description = "Prefer Marksman's Spite on your Wildfire target when it has 2 or 3 hits and is at or below the MCH limit break HP threshold.",
 		Filter = DutySpecificPvP)]
 	private static readonly bool _mchPvPWildfireLimitBreak = true;
 
 	[Node("duties.pvp")]
-	[UI("MCH Wildfire limit break HP cap",
-		Description = "Maximum target HP% for using Marksman's Spite as a Wildfire finisher.",
-		Filter = DutySpecificPvP)]
-	[Range(0.1f, 1f, ConfigUnitType.Percent, 0.01f)]
-	public float MchPvPWildfireLimitBreakCap { get; set; } = 0.80f;
-
-	[Node("duties.pvp")]
-	[ConditionBool, UI("MCH: save Eagle Eye Shot for finishers and Wildfire",
-		Description = "Use Eagle Eye Shot on low-HP enemies (Guarded ones first) and to add hits to your Wildfire. Turn off to restore the original Eagle Eye Shot behavior.",
+	[ConditionBool, UI("MCH: save Eagle Eye Shot for finishers",
+		Description = "Use Eagle Eye Shot to secure or steal kills: it goes to the killable enemy with the lowest HP, even if others are attacking them or you have a Wildfire target. Turn off to restore the original Eagle Eye Shot behavior.",
 		Filter = DutySpecificPvP)]
 	private static readonly bool _mchPvPSmartEagleEyeShot = true;
+
+	[Node("duties.pvp")]
+	[UI("MCH Eagle Eye Shot finisher HP",
+		Description = "Enemies at or below this HP% count as finishable by Eagle Eye Shot.",
+		Filter = DutySpecificPvP)]
+	[Range(0.05f, 0.6f, ConfigUnitType.Percent, 0.01f)]
+	public float MchPvPEagleEyeFinisherHp { get; set; } = 0.35f;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("MCH: also use Eagle Eye Shot to build Wildfire",
+		Description = "When no finisher is available and no enemy in range is close to finisher HP, spend Eagle Eye Shot to add a hit to your Wildfire. Off keeps it saved for kills.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _mchPvPEagleEyeForWildfire = false;
 
 	[Node("duties.pvp")]
 	[ConditionBool, UI("MCH: use Bravery before limit break",
@@ -444,7 +469,7 @@ internal partial class Configs
 
 	[Node("duties.pvp")]
 	[ConditionBool, UI("MCH: restrict Wildfire start targets",
-		Description = "Only start Wildfire on a target within the max start range and at or above the minimum start HP. Enemy players are preferred; non-player targets such as tomeliths are used only when no enemy player is valid.",
+		Description = "Only start Wildfire on a target within the max start range and above the minimum start HP. Enemy players are preferred; non-player targets such as tomeliths are used only when no enemy player is valid.",
 		Filter = DutySpecificPvP)]
 	private static readonly bool _mchPvPRestrictWildfireStart = true;
 
@@ -457,10 +482,10 @@ internal partial class Configs
 
 	[Node("duties.pvp")]
 	[UI("MCH Wildfire minimum start HP",
-		Description = "Wildfire is not started on targets below this HP%.",
+		Description = "Wildfire is only started on targets above this HP%, so they are more likely to live until it goes off.",
 		Filter = DutySpecificPvP)]
 	[Range(0f, 0.9f, ConfigUnitType.Percent, 0.01f)]
-	public float MchPvPWildfireMinStartHp { get; set; } = 0.20f;
+	public float MchPvPWildfireMinStartHp { get; set; } = 0.50f;
 
 	[Node("duties.pvp")]
 	[ConditionBool, UI("MCH: don't limit break nearly dead enemies",

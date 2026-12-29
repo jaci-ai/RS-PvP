@@ -163,6 +163,12 @@ public partial struct ActionTargetInfo
 			target = MchPvPLimitBreak.Pick(targetsList);
 		}
 		else if (DataCenter.IsPvP && DataCenter.Job == ECommons.ExcelServices.Job.MCH
+			&& Service.Config.MchPvPSmartEagleEyeShot && commandTarget == null
+			&& (ActionID)action.Info.ID == ActionID.EagleEyeShotPvP)
+		{
+			target = MchPvPEagleEye.Pick(targetsList);
+		}
+		else if (DataCenter.IsPvP && DataCenter.Job == ECommons.ExcelServices.Job.MCH
 			&& Service.Config.MchPvPWildfireLowestTarget && commandTarget == null
 			&& (ActionID)action.Info.ID == ActionID.WildfirePvP)
 		{

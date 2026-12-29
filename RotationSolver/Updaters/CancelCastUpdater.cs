@@ -59,7 +59,14 @@ internal static class CancelCastUpdater
 		var stopForGuard = DataCenter.IsPvP && !DataCenter.IsTargetOnly
 			&& DataCenter.CurrentRotation is CustomRotation rotation && rotation.WantsCastCancelForGuard();
 
-		if (stopForGuard || stopForDeadTarget || hasNoCastingStatus || tarHasRaise || tarHasGuard || bmrForceCancelCast || ShouldStopHealing(player))
+		// Only attack casts are cancelled for a limit break; Elixir and mounting are left alone.
+		var stopForLimitBreak = !stopForGuard && DataCenter.IsPvP && !DataCenter.IsTargetOnly
+			&& player.CastActionType == (byte)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action
+			&& player.CastActionId != (uint)ActionID.StandardissueElixirPvP
+			&& castTarget != null && castTarget.IsEnemy()
+			&& DataCenter.CurrentRotation is CustomRotation lbRotation && lbRotation.WantsCastCancelForLimitBreak();
+
+		if (stopForGuard || stopForLimitBreak || stopForDeadTarget || hasNoCastingStatus || tarHasRaise || tarHasGuard || bmrForceCancelCast || ShouldStopHealing(player))
 		{
 			var uiState = UIState.Instance();
 			if (uiState != null)

@@ -41,10 +41,17 @@ public sealed class MCH_DefaultPvP : MachinistRotation
 		return t.MaxHp > 0 && MchPvPWildfire.IsAttackable(t) && !MchPvPWildfire.IsGuarded(t);
 	}
 
+	private protected override bool SelectPriorityPvPLimitBreak(out IAction? act)
+	{
+		act = null;
+		return LimitBreakPvP != null && TryUsePvPLimitBreak(LimitBreakPvP.Info.IsRealGCD, out act);
+	}
+
 	private bool TryUsePvPLimitBreak(bool isGcdPass, out IAction? action)
 	{
 		action = null;
-		if (!Service.Config.AutoUsePvPLimitBreak || LimitBreakPvP == null || LimitBreakPvP.Info.IsRealGCD != isGcdPass)
+		if (!Service.Config.AutoUsePvPLimitBreak || LimitBreakPvP == null || LimitBreakPvP.Info.IsRealGCD != isGcdPass
+			|| MchPvPLimitBreak.ShouldHold())
 		{
 			return false;
 		}
@@ -57,12 +64,11 @@ public sealed class MCH_DefaultPvP : MachinistRotation
 			&& remaining >= MchPvPWildfire.LimitBreakDelay)
 		{
 			var id = wildfire.GameObjectId;
-			var cap = Math.Max(Service.Config.MchPvPWildfireLimitBreakCap, Service.Config.MchPvPLimitBreakThreshold);
 			found = LimitBreakPvP.CanUse(
 				out action,
 				usedUp: true,
 				targetOverride: TargetType.LowHPPercent,
-				targetFilter: t => t.GameObjectId == id && MchPvPLimitBreak.IsValidTarget(t) && t.GetHealthRatio() <= cap);
+				targetFilter: t => t.GameObjectId == id && MchPvPLimitBreak.IsValidTarget(t));
 		}
 
 		// While building Wildfire, hold the LB briefly for the finisher unless the target is already near death.
@@ -73,21 +79,19 @@ public sealed class MCH_DefaultPvP : MachinistRotation
 			&& wildfire.GetHealthRatio() > Service.Config.PvPKillPriorityThreshold)
 		{
 			var holdId = wildfire.GameObjectId;
-			var holdThreshold = Service.Config.MchPvPLimitBreakThreshold;
 			found = LimitBreakPvP.CanUse(
 				out action,
 				usedUp: true,
 				targetOverride: TargetType.LowHPPercent,
-				targetFilter: t => t.GameObjectId != holdId && MchPvPLimitBreak.IsValidTarget(t) && t.GetHealthRatio() <= holdThreshold);
+				targetFilter: t => t.GameObjectId != holdId && MchPvPLimitBreak.IsValidTarget(t));
 		}
 		else if (!found)
 		{
-			var threshold = Service.Config.MchPvPLimitBreakThreshold;
 			found = LimitBreakPvP.CanUse(
 				out action,
 				usedUp: true,
 				targetOverride: TargetType.LowHPPercent,
-				targetFilter: t => MchPvPLimitBreak.IsValidTarget(t) && t.GetHealthRatio() <= threshold);
+				targetFilter: MchPvPLimitBreak.IsValidTarget);
 		}
 
 		if (!found)
@@ -116,81 +120,10 @@ public sealed class MCH_DefaultPvP : MachinistRotation
 		return !DataCenter.IsPvP || !Service.Config.MchPvPEagleEyePlayersOnly || MchPvPWildfire.IsPlayer(t);
 	}
 
-	private static bool IsEagleEyeFinisher(IBattleChara t)
+	private bool TryFinishWithEagleEyeShot(out IAction? action)
 	{
-		return t.MaxHp > 0 && MchPvPWildfire.IsAttackable(t) && IsEagleEyePlayerAllowed(t)
-			&& t.GetHealthRatio() <= Service.Config.PvPKillPriorityThreshold;
-	}
-
-	private bool TryUseEagleEyeShot(IAction? nextGCD, out IAction? action)
-	{
-		action = null;
-		if (!Service.Config.MchPvPSmartEagleEyeShot)
-		{
-			if (DataCenter.IsPvP && Service.Config.MchPvPEagleEyePlayersOnly)
-			{
-				return EagleEyeShotPvP.CanUse(out action, targetFilter: IsEagleEyePlayerAllowed);
-			}
-
-			return EagleEyeShotPvP.CanUse(out action);
-		}
-
-		var wildfire = MchPvPWildfire.FindActiveTarget();
-		if (wildfire != null && MchPvPWildfire.RangeDistance(wildfire) <= EagleEyeShotPvP.Info.Range
-			&& MchPvPWildfire.TryGet(wildfire, out var hits, out var remaining)
-			&& hits < MchPvPWildfire.HitsToDetonate)
-		{
-			var id = wildfire.GameObjectId;
-			var guarded = MchPvPWildfire.IsGuarded(wildfire);
-			var finisher = IsEagleEyeFinisher(wildfire);
-			var locked = Service.Config.MchPvPStickToWildfire;
-
-			// Prefer the usual Wildfire -> Full Metal Field opener (two hits) before spending Eagle Eye Shot.
-			var waitForFullMetal = hits == 0 && !guarded && !finisher && remaining > 5f
-				&& nextGCD != null && nextGCD.IsTheSameTo(false, ActionID.FullMetalFieldPvP);
-
-			if (!locked)
-			{
-				if (TryFinishWithEagleEyeShot(out action, true))
-				{
-					return true;
-				}
-			}
-
-			// Eagle Eye Shot adds one hit to our Wildfire and ignores Guard.
-			if (!waitForFullMetal && remaining > 0.5f
-				&& EagleEyeShotPvP.CanUse(out action, targetOverride: TargetType.LowHPPercent,
-					targetFilter: t => t.GameObjectId == id && MchPvPWildfire.IsAttackable(t) && IsEagleEyePlayerAllowed(t)))
-			{
-				return true;
-			}
-
-			if (locked)
-			{
-				action = null;
-				return false;
-			}
-		}
-		else if (Service.Config.MchPvPStickToWildfire && wildfire != null
-			&& MchPvPWildfire.RangeDistance(wildfire) <= EagleEyeShotPvP.Info.Range)
-		{
-			// Wildfire was just used and its status has not appeared yet.
-			return false;
-		}
-
-		return TryFinishWithEagleEyeShot(out action, false);
-	}
-
-	private bool TryFinishWithEagleEyeShot(out IAction? action, bool guardedOnly)
-	{
-		if (EagleEyeShotPvP.CanUse(out action, targetOverride: TargetType.LowHPPercent,
-			targetFilter: t => IsEagleEyeFinisher(t) && MchPvPWildfire.IsGuarded(t)))
-		{
-			return true;
-		}
-
-		if (!guardedOnly && EagleEyeShotPvP.CanUse(out action, targetOverride: TargetType.LowHPPercent,
-			targetFilter: IsEagleEyeFinisher))
+		if (EagleEyeShotPvP.CanUse(out action, usedUp: true, targetOverride: TargetType.LowHP,
+			targetFilter: MchPvPEagleEye.IsFinisher))
 		{
 			return true;
 		}
@@ -199,9 +132,56 @@ public sealed class MCH_DefaultPvP : MachinistRotation
 		return false;
 	}
 
+	// Optional: spend Eagle Eye Shot on Wildfire only when no finisher is likely soon.
+	private bool TryBuildWildfireWithEagleEyeShot(IAction? nextGCD, out IAction? action)
+	{
+		action = null;
+		if (!Service.Config.MchPvPEagleEyeForWildfire || !EagleEyeShotPvP.Cooldown.HasOneCharge)
+		{
+			return false;
+		}
+
+		var range = EagleEyeShotPvP.Info.Range;
+		var wildfire = MchPvPWildfire.FindActiveTarget();
+		if (wildfire == null || MchPvPWildfire.RangeDistance(wildfire) > range
+			|| !MchPvPWildfire.TryGet(wildfire, out var hits, out var remaining)
+			|| hits >= MchPvPWildfire.HitsToDetonate || remaining <= 0.5f
+			|| MchPvPEagleEye.IsFinisherLikelySoon(range))
+		{
+			return false;
+		}
+
+		// Prefer the usual Wildfire -> Full Metal Field opener (two hits) before spending Eagle Eye Shot.
+		if (hits == 0 && !MchPvPWildfire.IsGuarded(wildfire) && remaining > 5f
+			&& nextGCD != null && nextGCD.IsTheSameTo(false, ActionID.FullMetalFieldPvP))
+		{
+			return false;
+		}
+
+		var id = wildfire.GameObjectId;
+		return EagleEyeShotPvP.CanUse(out action, targetOverride: TargetType.LowHP,
+			targetFilter: t => t.GameObjectId == id && MchPvPEagleEye.IsAlive(t) && IsEagleEyePlayerAllowed(t));
+	}
+
+	// AttackAbility only runs with an enemy inside 25y; Eagle Eye Shot reaches 40y.
+	protected override bool GeneralAbility(IAction nextGCD, out IAction? action)
+	{
+		if (Service.Config.MchPvPSmartEagleEyeShot && !HasHostilesInRange && TryFinishWithEagleEyeShot(out action))
+		{
+			return true;
+		}
+
+		return base.GeneralAbility(nextGCD, out action);
+	}
+
 	protected override bool AttackAbility(IAction nextGCD, out IAction? action)
 	{
 		if (TryUsePvPLimitBreak(isGcdPass: false, out action))
+		{
+			return true;
+		}
+
+		if (Service.Config.MchPvPSmartEagleEyeShot && TryFinishWithEagleEyeShot(out action))
 		{
 			return true;
 		}
@@ -231,7 +211,7 @@ public sealed class MCH_DefaultPvP : MachinistRotation
 			}
 		}
 
-		if (Service.Config.MchPvPSmartEagleEyeShot && TryUseEagleEyeShot(nextGCD, out action))
+		if (Service.Config.MchPvPSmartEagleEyeShot && TryBuildWildfireWithEagleEyeShot(nextGCD, out action))
 		{
 			return true;
 		}
@@ -300,6 +280,11 @@ public sealed class MCH_DefaultPvP : MachinistRotation
 		if (FullMetalFieldPvP.Info.CastTime <= 0f && FullMetalFieldPvP.CanUse(out action))
 		{
 			return true;
+		}
+
+		if (EagleEyeShotPvP.Info.CastTime <= 0f && Service.Config.MchPvPSmartEagleEyeShot)
+		{
+			return TryFinishWithEagleEyeShot(out action);
 		}
 
 		if (EagleEyeShotPvP.Info.CastTime <= 0f
