@@ -1,6 +1,6 @@
-# Publishes Jaci's Rotation Solver Reborn (Jaci PvP) fork to her Dalamud custom repo.
+# Publishes Jaci's RS-PvP build to her Dalamud custom repo.
 # One command: rebuilds Release, copies the packaged zip into dist-repo\RotationSolver-PvP.zip,
-# syncs pluginmaster.json (AssemblyVersion and other manifest fields) from the built manifest,
+# rewrites pluginmaster.json from the built manifest (bland listing: no tags, icon, or changelog),
 # commits those files on jaci-pvp-lb, and pushes to jaci/main and jaci/jaci-pvp-lb.
 #
 # To ship an update, first raise the version in RotationSolver\RotationSolver.csproj
@@ -8,6 +8,7 @@
 $ErrorActionPreference = 'Stop'
 $repo = 'D:\DalamudPlugins\RotationSolverReborn'
 $branch = 'jaci-pvp-lb'
+$repoUrl = 'https://github.com/jaci-ai/RS-PvP'
 $download = 'https://raw.githubusercontent.com/jaci-ai/RS-PvP/main/dist-repo/RotationSolver-PvP.zip'
 Set-Location $repo
 
@@ -47,28 +48,24 @@ $entry = [ordered]@{
     Description          = $m.Description
     InternalName         = $m.InternalName
     AssemblyVersion      = $m.AssemblyVersion
-    RepoUrl              = 'https://github.com/jaci-ai/RS-PvP'
+    RepoUrl              = $repoUrl
     ApplicableVersion    = 'any'
     DalamudApiLevel      = $m.DalamudApiLevel
-    IconUrl              = $m.IconUrl
-    Tags                 = $m.Tags
-    CategoryTags         = $m.CategoryTags
     IsHide               = $false
     IsTestingExclusive   = $false
     DownloadLinkInstall  = $download
     DownloadLinkUpdate   = $download
     DownloadLinkTesting  = $download
-    Changelog            = 'Jaci PvP fork of Rotation Solver Reborn: PvP auto-LB (MCH/BLM), PvP kill-priority targeting, BLM instant finishers.'
 }
 $json = ConvertTo-Json -InputObject @($entry) -Depth 6
 [IO.File]::WriteAllText((Join-Path $repo 'pluginmaster.json'), $json + "`r`n", (New-Object Text.UTF8Encoding($false)))
 Write-Host "pluginmaster.json now lists $($m.Name) $($m.AssemblyVersion)" -ForegroundColor Green
 
-git add -- dist-repo/RotationSolver-PvP.zip pluginmaster.json publish-repo.ps1 RotationSolver/RotationSolver.json manifest.json RotationSolver/RotationSolver.csproj
+git add -A -- README.md manifest.json pluginmaster.json publish-repo.ps1 dist-repo RotationSolver/RotationSolver.json RotationSolver/RotationSolver.csproj .github CONTRIBUTING.md crowdin.yml
 if ($LASTEXITCODE -ne 0) { Fail 'git add failed.' }
 $staged = git diff --cached --name-only
 if ($staged) {
-    git commit -m "Publish $($m.Name) $($m.AssemblyVersion) to the Dalamud custom repo"
+    git commit -m "Publish $($m.Name) $($m.AssemblyVersion)"
     if ($LASTEXITCODE -ne 0) { Fail 'git commit failed.' }
 } else {
     Write-Host 'No changes to commit; pushing current HEAD anyway.'
