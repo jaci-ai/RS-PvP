@@ -39,6 +39,13 @@ public partial class CustomRotation
 
 		try
 		{
+			// Keep the PvP time-alive clock running every frame. It is lazy and is cleared after combat and death;
+			// without this, Recuperate and Elixir stay blocked for 5s after they are first needed.
+			if (DataCenter.IsPvP)
+			{
+				_ = ECommons.GameHelpers.Player.Object.TimeAlive();
+			}
+
 			UpdateInfo();
 			UpdatePreview();
 

@@ -121,16 +121,17 @@ public partial class CustomRotation
 	#region PvP
 	static partial void ModifyStandardissueElixirPvP(ref ActionSetting setting)
 	{
-		setting.ActionCheck = () => (!HasHostilesInMaxRange || StatusHelper.PlayerHasStatus(false, StatusID.Covered_1301))
+		setting.ActionCheck = () => Player.TimeAlive() > 5f && (!HasHostilesInMaxRange || StatusHelper.PlayerHasStatus(false, StatusID.Covered_1301))
 			&& (Player?.CurrentMp <= Player?.MaxMp / 3f || Player?.CurrentHp <= Player?.MaxHp / 3f)
-			&& !IsLastAction(ActionID.StandardissueElixirPvP) && Player.TimeAlive() > 5f;
+			&& !IsLastAction(ActionID.StandardissueElixirPvP);
 		setting.IsFriendly = true;
 		setting.TargetType = TargetType.Self;
 	}
 
 	static partial void ModifyRecuperatePvP(ref ActionSetting setting)
 	{
-		setting.ActionCheck = () => (Player?.MaxHp - Player?.CurrentHp) >= 15000 && Player?.TimeAlive() > 5f;
+		// TimeAlive only starts counting when first called, so it must be evaluated before any short-circuit.
+		setting.ActionCheck = () => Player?.TimeAlive() > 5f && (Player?.MaxHp - Player?.CurrentHp) >= 15000;
 		setting.IsFriendly = true;
 		setting.TargetType = TargetType.Self;
 	}
