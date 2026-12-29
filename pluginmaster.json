@@ -5,7 +5,7 @@
         "Punchline":  "Personal build.",
         "Description":  "Personal build.",
         "InternalName":  "RotationSolver",
-        "AssemblyVersion":  "7.5.8.36",
+        "AssemblyVersion":  "7.5.8.37",
         "RepoUrl":  "https://github.com/jaci-ai/RS-PvP",
         "ApplicableVersion":  "any",
         "DalamudApiLevel":  15,

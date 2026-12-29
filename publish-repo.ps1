@@ -61,7 +61,7 @@ $json = ConvertTo-Json -InputObject @($entry) -Depth 6
 [IO.File]::WriteAllText((Join-Path $repo 'pluginmaster.json'), $json + "`r`n", (New-Object Text.UTF8Encoding($false)))
 Write-Host "pluginmaster.json now lists $($m.Name) $($m.AssemblyVersion)" -ForegroundColor Green
 
-git add -A -- README.md manifest.json pluginmaster.json publish-repo.ps1 dist-repo RotationSolver/RotationSolver.json RotationSolver/RotationSolver.csproj .github CONTRIBUTING.md crowdin.yml
+git add -A -- README.md manifest.json pluginmaster.json publish-repo.ps1 dist-repo RotationSolver/RotationSolver.json RotationSolver/RotationSolver.csproj
 if ($LASTEXITCODE -ne 0) { Fail 'git add failed.' }
 $staged = git diff --cached --name-only
 if ($staged) {
