@@ -6,7 +6,7 @@
         "Description":  "Analyses combat information every frame and finds the best action.\n\nThis means almost all the information available in one frame in combat, including the status of all players in the party, the status of any hostile targets, skill cooldowns, the MP and HP of characters, the location of characters, casting status of the hostile target, combo, combat duration, player level, etc.\nThen, it will highlight the best action on the hot bar, or help you to click on it.\nIt is designed for `general combat`, not for savage or ultimate. Use it carefully.",
         "InternalName":  "RotationSolver",
         "AssemblyVersion":  "7.5.8.36",
-        "RepoUrl":  "https://github.com/jaci-ai/RotationSolver-PvP",
+        "RepoUrl":  "https://github.com/jaci-ai/RS-PvP",
         "ApplicableVersion":  "any",
         "DalamudApiLevel":  15,
         "IconUrl":  "https://raw.githubusercontent.com/FFXIV-CombatReborn/RebornAssets/main/IconAssets/RSR_Icon.png",
@@ -23,9 +23,9 @@
                          ],
         "IsHide":  false,
         "IsTestingExclusive":  false,
-        "DownloadLinkInstall":  "https://raw.githubusercontent.com/jaci-ai/RotationSolver-PvP/main/dist-repo/RotationSolver-PvP.zip",
-        "DownloadLinkUpdate":  "https://raw.githubusercontent.com/jaci-ai/RotationSolver-PvP/main/dist-repo/RotationSolver-PvP.zip",
-        "DownloadLinkTesting":  "https://raw.githubusercontent.com/jaci-ai/RotationSolver-PvP/main/dist-repo/RotationSolver-PvP.zip",
+        "DownloadLinkInstall":  "https://raw.githubusercontent.com/jaci-ai/RS-PvP/main/dist-repo/RotationSolver-PvP.zip",
+        "DownloadLinkUpdate":  "https://raw.githubusercontent.com/jaci-ai/RS-PvP/main/dist-repo/RotationSolver-PvP.zip",
+        "DownloadLinkTesting":  "https://raw.githubusercontent.com/jaci-ai/RS-PvP/main/dist-repo/RotationSolver-PvP.zip",
         "Changelog":  "Jaci PvP fork of Rotation Solver Reborn: PvP auto-LB (MCH/BLM), PvP kill-priority targeting, BLM instant finishers."
     }
 ]

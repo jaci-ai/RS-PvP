@@ -8,7 +8,7 @@
 $ErrorActionPreference = 'Stop'
 $repo = 'D:\DalamudPlugins\RotationSolverReborn'
 $branch = 'jaci-pvp-lb'
-$download = 'https://raw.githubusercontent.com/jaci-ai/RotationSolver-PvP/main/dist-repo/RotationSolver-PvP.zip'
+$download = 'https://raw.githubusercontent.com/jaci-ai/RS-PvP/main/dist-repo/RotationSolver-PvP.zip'
 Set-Location $repo
 
 function Fail([string]$message) {
@@ -47,7 +47,7 @@ $entry = [ordered]@{
     Description          = $m.Description
     InternalName         = $m.InternalName
     AssemblyVersion      = $m.AssemblyVersion
-    RepoUrl              = 'https://github.com/jaci-ai/RotationSolver-PvP'
+    RepoUrl              = 'https://github.com/jaci-ai/RS-PvP'
     ApplicableVersion    = 'any'
     DalamudApiLevel      = $m.DalamudApiLevel
     IconUrl              = $m.IconUrl
@@ -80,4 +80,4 @@ git push jaci $branch
 if ($LASTEXITCODE -ne 0) { Fail 'Push to jaci/jaci-pvp-lb failed.' }
 
 Write-Host 'Published. Dalamud custom repo URL:' -ForegroundColor Green
-Write-Host 'https://raw.githubusercontent.com/jaci-ai/RotationSolver-PvP/main/pluginmaster.json'
+Write-Host 'https://raw.githubusercontent.com/jaci-ai/RS-PvP/main/pluginmaster.json'
