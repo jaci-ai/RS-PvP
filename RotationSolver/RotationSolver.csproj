@@ -4,10 +4,10 @@
 		<TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
 		<SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
 		<EnableWindowsTargeting>true</EnableWindowsTargeting>
-		<!-- Jaci PvP fork version: higher than official 7.5.8.35 so Dalamud treats this build as current. -->
-		<Version>7.5.8.39</Version>
-		<AssemblyVersion>7.5.8.39</AssemblyVersion>
-		<FileVersion>7.5.8.39</FileVersion>
+		<!-- Jaci PvP fork version: higher than official 7.5.8.36 so Dalamud treats this build as current. -->
+		<Version>7.5.8.40</Version>
+		<AssemblyVersion>7.5.8.40</AssemblyVersion>
+		<FileVersion>7.5.8.40</FileVersion>
 		<OutputPath>$(MSBuildThisFileDirectory)..\bin\$(Configuration)\</OutputPath>
 	</PropertyGroup>
 
