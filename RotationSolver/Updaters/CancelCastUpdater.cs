@@ -56,7 +56,10 @@ internal static class CancelCastUpdater
 		var bmrForceCancelCast = Service.Config.UseBmrTimeline
 			&& (DataCenter.BMRForceCancelCast || DataCenter.BMRForceCancelCastAI);
 
-		if (stopForDeadTarget || hasNoCastingStatus || tarHasRaise || tarHasGuard || bmrForceCancelCast || ShouldStopHealing(player))
+		var stopForGuard = DataCenter.IsPvP && !DataCenter.IsTargetOnly
+			&& DataCenter.CurrentRotation is CustomRotation rotation && rotation.WantsCastCancelForGuard();
+
+		if (stopForGuard || stopForDeadTarget || hasNoCastingStatus || tarHasRaise || tarHasGuard || bmrForceCancelCast || ShouldStopHealing(player))
 		{
 			var uiState = UIState.Instance();
 			if (uiState != null)

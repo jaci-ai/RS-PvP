@@ -285,6 +285,11 @@ internal static class ActionUpdater
 			return false;
 		}
 
+		if (PvPGuard.ShouldHold())
+		{
+			return false;
+		}
+
 		var isPvPPurifyNeeded = DataCenter.IsPvP && StatusHelper.PlayerHasStatus(false, StatusHelper.PurifyPvPStatuses);
 		if (!isPvPPurifyNeeded && IsPlayerOccupied())
 		{

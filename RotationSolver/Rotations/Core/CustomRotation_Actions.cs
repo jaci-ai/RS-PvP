@@ -137,7 +137,7 @@ public partial class CustomRotation
 
 	static partial void ModifyGuardPvP(ref ActionSetting setting)
 	{
-		setting.ActionCheck = () => Player?.TimeAlive() > 5f;
+		setting.ActionCheck = () => Player?.TimeAlive() > 1f;
 		setting.IsFriendly = true;
 		setting.TargetType = TargetType.Self;
 	}

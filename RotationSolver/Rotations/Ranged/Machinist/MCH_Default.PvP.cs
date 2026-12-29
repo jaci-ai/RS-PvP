@@ -41,17 +41,6 @@ public sealed class MCH_DefaultPvP : MachinistRotation
 		return t.MaxHp > 0 && MchPvPWildfire.IsAttackable(t) && !MchPvPWildfire.IsGuarded(t);
 	}
 
-	private static bool IsLimitBreakPlayerAllowed(IBattleChara t)
-	{
-		return !PvPKillSecure.LimitBreakPlayersOnly || MchPvPWildfire.IsPlayer(t);
-	}
-
-	private static bool AboveLimitBreakFloor(IBattleChara t)
-	{
-		return !DataCenter.IsPvP || !Service.Config.MchPvPLimitBreakMinimumHp
-			|| t.GetHealthRatio() >= Service.Config.MchPvPLimitBreakMinHp;
-	}
-
 	private bool TryUsePvPLimitBreak(bool isGcdPass, out IAction? action)
 	{
 		action = null;
@@ -73,7 +62,7 @@ public sealed class MCH_DefaultPvP : MachinistRotation
 				out action,
 				usedUp: true,
 				targetOverride: TargetType.LowHPPercent,
-				targetFilter: t => t.GameObjectId == id && IsVulnerable(t) && IsLimitBreakPlayerAllowed(t) && AboveLimitBreakFloor(t) && t.GetHealthRatio() <= cap);
+				targetFilter: t => t.GameObjectId == id && MchPvPLimitBreak.IsValidTarget(t) && t.GetHealthRatio() <= cap);
 		}
 
 		// While building Wildfire, hold the LB briefly for the finisher unless the target is already near death.
@@ -89,7 +78,7 @@ public sealed class MCH_DefaultPvP : MachinistRotation
 				out action,
 				usedUp: true,
 				targetOverride: TargetType.LowHPPercent,
-				targetFilter: t => t.GameObjectId != holdId && IsVulnerable(t) && IsLimitBreakPlayerAllowed(t) && AboveLimitBreakFloor(t) && t.GetHealthRatio() <= holdThreshold);
+				targetFilter: t => t.GameObjectId != holdId && MchPvPLimitBreak.IsValidTarget(t) && t.GetHealthRatio() <= holdThreshold);
 		}
 		else if (!found)
 		{
@@ -98,7 +87,7 @@ public sealed class MCH_DefaultPvP : MachinistRotation
 				out action,
 				usedUp: true,
 				targetOverride: TargetType.LowHPPercent,
-				targetFilter: t => IsVulnerable(t) && IsLimitBreakPlayerAllowed(t) && AboveLimitBreakFloor(t) && t.GetHealthRatio() <= threshold);
+				targetFilter: t => MchPvPLimitBreak.IsValidTarget(t) && t.GetHealthRatio() <= threshold);
 		}
 
 		if (!found)

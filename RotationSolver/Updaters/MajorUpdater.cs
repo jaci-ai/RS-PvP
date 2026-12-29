@@ -184,6 +184,7 @@ internal static class MajorUpdater
 
 		Run("(RSRActivatedCore): StateUpdater.UpdateState", StateUpdater.UpdateState);
 		Run("(RSRActivatedCore): RotationUpdater.UpdateRotationFrame", RotationUpdater.UpdateRotationFrame);
+		Run("(RSRActivatedCore): PvPPressure.Update", PvPPressure.Update);
 		Run("(RSRActivatedCore): ActionUpdater.UpdateNextAction", ActionUpdater.UpdateNextAction);
 
 		if (isStateActive)

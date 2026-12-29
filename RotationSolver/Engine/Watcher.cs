@@ -23,6 +23,7 @@ public static class Watcher
 	{
 		ActionEffect.ActionEffectEvent += ActionFromEnemy;
 		ActionEffect.ActionEffectEvent += ActionFromSelf;
+		ActionEffect.ActionEffectEvent += PvPPressure.Record;
 
 		try
 		{
@@ -39,6 +40,7 @@ public static class Watcher
 	{
 		ActionEffect.ActionEffectEvent -= ActionFromEnemy;
 		ActionEffect.ActionEffectEvent -= ActionFromSelf;
+		ActionEffect.ActionEffectEvent -= PvPPressure.Record;
 
 		_actorControlHook?.Dispose();
 		_actorControlHook = null;

@@ -46,6 +46,11 @@ namespace RotationSolver.Commands
 			}
 			_lastState = currentState;
 
+			if (PvPGuard.IsUrgent(ActionUpdater.NextAction))
+			{
+				return true;
+			}
+
 			if (!isGCD)
 			{
 				if (DataCenter.DefaultGCDRemain <= 0.5f && DataCenter.DefaultGCDRemain > 0f)
@@ -87,7 +92,7 @@ namespace RotationSolver.Commands
 
 			if (nextAction is BaseAction baseAct)
 			{
-				if (baseAct.Info.IsAbility && !baseAct.Setting.IsMudra && DataCenter.DefaultGCDRemain <= 0.5f && DataCenter.DefaultGCDRemain > 0f)
+				if (baseAct.Info.IsAbility && !baseAct.Setting.IsMudra && !PvPGuard.IsUrgent(baseAct) && DataCenter.DefaultGCDRemain <= 0.5f && DataCenter.DefaultGCDRemain > 0f)
 				{
 					return;
 				}

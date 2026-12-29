@@ -29,7 +29,7 @@ public class BLM_DefaultPVP : BlackMageRotation
 
 	private static bool IsKillTarget(IBattleChara t)
 	{
-		return t.MaxHp > 0
+		return PvPPressure.IsAlive(t)
 			&& (!PvPKillSecure.LimitBreakPlayersOnly || PvPKillSecure.IsEnemyPlayer(t))
 			&& t.GetHealthRatio() <= Service.Config.PvPKillPriorityThreshold
 			&& !t.HasStatus(false, StatusID.Guard)
@@ -41,7 +41,7 @@ public class BLM_DefaultPVP : BlackMageRotation
 		var count = 0;
 		foreach (var hostile in AllHostileTargets)
 		{
-			if (hostile is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && hostile.DistanceToPlayer() <= range)
+			if (hostile is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && PvPPressure.IsAlive(hostile) && hostile.DistanceToPlayer() <= range)
 			{
 				count++;
 			}

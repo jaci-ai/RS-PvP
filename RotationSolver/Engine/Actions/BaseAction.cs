@@ -291,7 +291,34 @@ public class BaseAction : IBaseAction
 			return false;
 		}
 
+		if (DataCenter.IsPvP)
+		{
+			// Re-check the live target right before a limit break is sent.
+			if (Info.IsPvPLimitBreak && DataCenter.CommandNextAction?.ID != ID)
+			{
+				var live = Svc.Objects.SearchById(targetId) as IBattleChara;
+				if (ID == MchPvPWildfire.MarksmansSpiteId ? !MchPvPLimitBreak.IsValidTarget(live)
+					: targetId != Player.Object.GameObjectId && !PvPPressure.IsAlive(live))
+				{
+					return false;
+				}
+			}
+
+			if (PvPGuard.IsGuard(ID) && adjustId != (uint)ActionID.GuardPvP && DataCenter.CommandNextAction?.ID != ID)
+			{
+				return false;
+			}
+		}
+
 		var used = actionManager->UseAction(ActionType.Action, adjustId, targetId);
+		if (used && adjustId == (uint)ActionID.GuardPvP)
+		{
+			PvPGuard.OnAutoUse();
+		}
+		else if (adjustId == (uint)ActionID.GuardPvP)
+		{
+			PvPGuard.OnAutoFail();
+		}
 		if (used && DataCenter.IsPvP && adjustId == (uint)ActionID.WildfirePvP)
 		{
 			MchPvPWildfire.RecordWildfireUse(targetId);

@@ -606,6 +606,30 @@ public partial class CustomRotation
 		return false;
 	}
 
+	// Guard ahead of the whole rotation, ignoring weave windows.
+	private bool TryPriorityPvPGuard(out IAction? act)
+	{
+		act = null;
+		if (!DataCenter.IsPvP || !Service.Config.PvpGuardPriority || !Service.Config.UseAbility || HoldAutomaticAbilities || !PvPGuard.IsWanted())
+		{
+			return false;
+		}
+
+		if (GuardPvP.CanUse(out act, usedUp: true))
+		{
+			return true;
+		}
+
+		act = null;
+		return false;
+	}
+
+	internal bool WantsCastCancelForGuard()
+	{
+		return DataCenter.IsPvP && Service.Config.PvpGuardPriority && Service.Config.UseAbility && PvPGuard.IsWanted()
+			&& GuardPvP.IsEnabled && GuardPvP.Cooldown.HasOneCharge && (Player?.TimeAlive() ?? 0f) > 1f && PvPGuard.TryBeginCastCancel();
+	}
+
 	private bool TryPvPEmergency(out IAction? act)
 	{
 		act = null;
@@ -625,8 +649,7 @@ public partial class CustomRotation
 			return true;
 		}
 
-		if (GuardPvP.CanUse(out act) && Player?.GetHealthRatio() <= Service.Config.HealthForGuard
-			&& !StatusHelper.PlayerHasStatus(true, StatusID.UndeadRedemption) && !StatusHelper.PlayerHasStatus(true, StatusID.InnerRelease_1303))
+		if (PvPGuard.IsWanted() && GuardPvP.CanUse(out act, usedUp: true))
 		{
 			return true;
 		}

@@ -12,7 +12,7 @@ internal partial class Configs
 
 	[Node("auto.intercept")]
 	[ConditionBool, UI("Intercept your action presses (PvE)",
-	Description = "Actions you press are queued, and RSR uses them at the right moment in its rotation. PvE only. In PvP, only Guard can be intercepted, with Intercept Guard presses in PvP.",
+	Description = "Actions you press are queued, and RSR uses them at the right moment in its rotation. PvE only. Presses in PvP always go straight to the game.",
 	Filter = AutoIntercept)]
 	private static readonly bool _interceptAction3 = true;
 

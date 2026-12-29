@@ -1,0 +1,269 @@
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using ECommons.DalamudServices;
+using ECommons.GameHelpers;
+using ECommons.Hooks.ActionEffectTypes;
+using ECommons.Logging;
+
+namespace RotationSolver.Engine.Helpers;
+
+// Tracks who is attacking whom in PvP and how fast each player's HP is falling.
+internal static class PvPPressure
+{
+	private const long AttackerWindowMs = 2000;
+	private const long DropWindowMs = 1000;
+	private const long IncomingLimitBreakMs = 1400;
+	private const byte StartComboMarker = 0x1B;
+
+	private sealed class Entry
+	{
+		public readonly Dictionary<ulong, long> Attackers = [];
+		public readonly List<(long Tick, float Ratio)> Samples = [];
+		public ulong LimitBreakSource;
+		public long LimitBreakTick = long.MinValue / 2;
+	}
+
+	private static readonly Dictionary<ulong, Entry> _entries = [];
+	private static long _lastSample;
+	private static bool _errorLogged;
+
+	internal static float RawRatio(IBattleChara? c)
+	{
+		return c == null || c.MaxHp == 0 ? 0f : (float)c.CurrentHp / c.MaxHp;
+	}
+
+	internal static bool IsAlive(IBattleChara? c)
+	{
+		return c != null && c.IsValid() && !c.IsDead && c.CurrentHp > 0 && c.MaxHp > 0 && c.IsTargetable;
+	}
+
+	private static Entry Get(ulong id)
+	{
+		if (!_entries.TryGetValue(id, out var e))
+		{
+			if (_entries.Count > 256)
+			{
+				_entries.Clear();
+			}
+			e = new Entry();
+			_entries[id] = e;
+		}
+		return e;
+	}
+
+	internal static void Record(ActionEffectSet set)
+	{
+		try
+		{
+			if (!DataCenter.IsPvP || set.Action is not { } action || set.Source == null)
+			{
+				return;
+			}
+
+			var source = set.Source.GameObjectId;
+			var now = Environment.TickCount64;
+			var friendlyOnly = (action.CanTargetAlly || action.CanTargetParty) && !action.CanTargetHostile;
+			foreach (var effect in set.TargetEffects)
+			{
+				var target = effect.TargetID;
+				if (target == source || target == 0 || target >= 0x40000000)
+				{
+					continue;
+				}
+
+				var attack = false;
+				for (var i = 0; i < 8; i++)
+				{
+					var type = (byte)effect[i].type;
+					if (type is 3 or 5 or 6 || (type == StartComboMarker && !friendlyOnly))
+					{
+						attack = true;
+						break;
+					}
+				}
+
+				if (!attack)
+				{
+					continue;
+				}
+
+				var e = Get(target);
+				e.Attackers[source] = now;
+				if (action.RowId == MchPvPWildfire.MarksmansSpiteId && (byte)effect[0].type == StartComboMarker && effect[1].type == 0)
+				{
+					e.LimitBreakSource = source;
+					e.LimitBreakTick = now;
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			if (!_errorLogged)
+			{
+				_errorLogged = true;
+				PluginLog.Error($"[PvPPressure] {ex}");
+			}
+		}
+	}
+
+	internal static void Update()
+	{
+		if (!DataCenter.IsPvP)
+		{
+			if (_entries.Count > 0)
+			{
+				_entries.Clear();
+			}
+			return;
+		}
+
+		var now = Environment.TickCount64;
+		if (now - _lastSample < 50)
+		{
+			return;
+		}
+		_lastSample = now;
+
+		foreach (var obj in Svc.Objects)
+		{
+			if (obj is IPlayerCharacter pc && pc.MaxHp > 0)
+			{
+				Sample(pc, now);
+			}
+		}
+	}
+
+	private static Entry Sample(IBattleChara c, long now)
+	{
+		var e = Get(c.GameObjectId);
+		var ratio = RawRatio(c);
+		if (ratio <= 0f)
+		{
+			e.Samples.Clear();
+			e.Attackers.Clear();
+			return e;
+		}
+
+		var drop = 0;
+		while (drop < e.Samples.Count && now - e.Samples[drop].Tick > DropWindowMs)
+		{
+			drop++;
+		}
+		if (drop > 0)
+		{
+			e.Samples.RemoveRange(0, drop);
+		}
+		if (e.Samples.Count == 0 || now - e.Samples[^1].Tick >= 40)
+		{
+			e.Samples.Add((now, ratio));
+		}
+		return e;
+	}
+
+	// Distinct attackers other than 'exclude' that hit this target in the last 2 seconds.
+	internal static int Attackers(IBattleChara c, ulong exclude)
+	{
+		if (!_entries.TryGetValue(c.GameObjectId, out var e))
+		{
+			return 0;
+		}
+
+		var now = Environment.TickCount64;
+		var count = 0;
+		foreach (var (source, tick) in e.Attackers)
+		{
+			if (source != exclude && now - tick <= AttackerWindowMs)
+			{
+				count++;
+			}
+		}
+		return count;
+	}
+
+	internal static float RecentDrop(IBattleChara c)
+	{
+		var e = Sample(c, Environment.TickCount64);
+		var ratio = RawRatio(c);
+		var peak = ratio;
+		foreach (var (_, r) in e.Samples)
+		{
+			if (r > peak)
+			{
+				peak = r;
+			}
+		}
+		return peak - ratio;
+	}
+
+	internal static bool HasIncomingLimitBreak(IBattleChara c, ulong exclude)
+	{
+		return _entries.TryGetValue(c.GameObjectId, out var e)
+			&& e.LimitBreakSource != exclude
+			&& Environment.TickCount64 - e.LimitBreakTick <= IncomingLimitBreakMs;
+	}
+}
+
+internal static class MchPvPLimitBreak
+{
+	// Marksman's Spite lands about 1.35s after it is fired.
+	private const float DropWeight = 0.75f;
+	private const float MinProjectedHp = 0.15f;
+	private const float IdealProjectedHp = 0.40f;
+
+	internal static float Projected(IBattleChara t)
+	{
+		return PvPPressure.RawRatio(t) - (DropWeight * PvPPressure.RecentDrop(t));
+	}
+
+	internal static bool IsValidTarget(IBattleChara? t)
+	{
+		if (t == null || !PvPPressure.IsAlive(t) || !MchPvPWildfire.IsAttackable(t) || MchPvPWildfire.IsGuarded(t) || PvPChiten.ShouldAvoid(t))
+		{
+			return false;
+		}
+
+		if (PvPKillSecure.LimitBreakPlayersOnly && !MchPvPWildfire.IsPlayer(t))
+		{
+			return false;
+		}
+
+		if (Service.Config.MchPvPLimitBreakMinimumHp && PvPPressure.RawRatio(t) < Service.Config.MchPvPLimitBreakFloorHp)
+		{
+			return false;
+		}
+
+		if (Service.Config.MchPvPLimitBreakSkipDoomed)
+		{
+			var me = Player.Object?.GameObjectId ?? 0;
+			if (Projected(t) < MinProjectedHp
+				|| PvPPressure.Attackers(t, me) >= Service.Config.MchPvPLimitBreakMaxAttackers
+				|| PvPPressure.HasIncomingLimitBreak(t, me))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	// Pick the target whose HP when the shot lands is closest to a clean kill, instead of the lowest HP now.
+	internal static IBattleChara? Pick(List<IBattleChara> targets)
+	{
+		IBattleChara? best = null;
+		var bestScore = float.MaxValue;
+		foreach (var t in targets)
+		{
+			if (!IsValidTarget(t))
+			{
+				continue;
+			}
+
+			var score = Math.Abs(Projected(t) - IdealProjectedHp);
+			if (score < bestScore)
+			{
+				bestScore = score;
+				best = t;
+			}
+		}
+		return best;
+	}
+}

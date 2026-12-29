@@ -273,6 +273,11 @@ public partial class CustomRotation
 
 			IBaseAction.TargetOverride = null;
 
+			if (TryPriorityPvPGuard(out var guard))
+			{
+				return guard;
+			}
+
 			gcdAction = GCD();
 			IBaseAction.IgnoreClipping = false;
 

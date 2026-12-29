@@ -5,9 +5,9 @@
 		<SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
 		<EnableWindowsTargeting>true</EnableWindowsTargeting>
 		<!-- Jaci PvP fork version: higher than official 7.5.8.35 so Dalamud treats this build as current. -->
-		<Version>7.5.8.36</Version>
-		<AssemblyVersion>7.5.8.36</AssemblyVersion>
-		<FileVersion>7.5.8.36</FileVersion>
+		<Version>7.5.8.37</Version>
+		<AssemblyVersion>7.5.8.37</AssemblyVersion>
+		<FileVersion>7.5.8.37</FileVersion>
 		<OutputPath>$(MSBuildThisFileDirectory)..\bin\$(Configuration)\</OutputPath>
 	</PropertyGroup>
 

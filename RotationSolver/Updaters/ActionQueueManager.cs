@@ -99,24 +99,25 @@ namespace RotationSolver.Updaters
 
 		private static unsafe bool UseActionDetour(ActionManager* actionManager, uint actionType, uint actionID, ulong targetObjectID, uint param, uint useType, int pvp, bool* isGroundTarget)
 		{
-			if (Player.Available && DataCenter.State && DataCenter.InCombat && ((!DataCenter.IsPvP && Service.Config.InterceptAction3) || (DataCenter.IsPvP && Service.Config.InterceptGuardInPvP)))
+			// PvP presses are never swallowed. A Guard press goes to the game first, untouched.
+			if (actionType == 1 && DataCenter.IsPvP && PvPGuard.IsGuard(actionID) && _useActionHook?.Original != null)
+			{
+				var fromRotation = RSCommands.CurrentAction != null && PvPGuard.IsGuard(RSCommands.CurrentAction.ID);
+				var accepted = _useActionHook.Original(actionManager, actionType, actionID, targetObjectID, param, useType, pvp, isGroundTarget);
+				if (accepted && !fromRotation && Service.Config.PvpHoldAfterManualGuard)
+				{
+					PvPGuard.OnManualPress();
+				}
+				return accepted;
+			}
+
+			if (Player.Available && Service.Config.InterceptAction3 && DataCenter.State && DataCenter.InCombat && !DataCenter.IsPvP)
 			{
 				try
 				{
 					if (actionType == 1 && (useType != 2 || Service.Config.InterceptMacro) && !StatusHelper.PlayerHasStatus(false, StatusHelper.RotationLockoutStatus)) // ActionType.Action == 1
 					{
 						var adjustedActionId = Service.GetAdjustedActionId(actionID);
-
-						// In PvP, only a Guard press is intercepted. Everything else stays with the game and the rotation.
-						if (DataCenter.IsPvP && !IsGuardAction(actionID) && !IsGuardAction(adjustedActionId))
-						{
-							if (_useActionHook?.Original != null)
-							{
-								return _useActionHook.Original(actionManager, actionType, actionID, targetObjectID, param, useType, pvp, isGroundTarget);
-							}
-
-							return true;
-						}
 
 						if (_useActionHook?.Original != null && RSCommands.CurrentAction != null)
 						{
@@ -131,19 +132,13 @@ namespace RotationSolver.Updaters
 							return _useActionHook.Original(actionManager, actionType, actionID, targetObjectID, param, useType, pvp, isGroundTarget);
 						}
 
-						if (ShouldInterceptAction(adjustedActionId) || (DataCenter.IsPvP && (IsGuardAction(actionID) || IsGuardAction(adjustedActionId))))
+						if (ShouldInterceptAction(adjustedActionId))
 						{
 							var rotationActions = RotationUpdater.CurrentRotationActions;
 							var dutyActions = RotationUpdater.CurrentDutyRotationActions;
 
 
 							var matchingAction = ((ActionID)adjustedActionId).GetActionFromID(false, rotationActions, dutyActions);
-							if (matchingAction == null && DataCenter.IsPvP && (IsGuardAction(actionID) || IsGuardAction(adjustedActionId)))
-							{
-								matchingAction = ((ActionID)actionID).GetActionFromID(false, rotationActions, dutyActions)
-									?? ActionID.GuardPvP.GetActionFromID(false, rotationActions, dutyActions)
-									?? ActionID.GuardPvP_29735.GetActionFromID(false, rotationActions, dutyActions);
-							}
 
 							if (matchingAction != null && !BlackListedInterceptActionsContains((ActionID)matchingAction.ID))
 							{
@@ -151,7 +146,7 @@ namespace RotationSolver.Updaters
 									? CommandTarget.FromObject(targetObjectID)
 									: null;
 
-								if (_useActionHook?.Original != null && (matchingAction.IsIntercepted || (DataCenter.IsPvP && IsGuardAction(matchingAction.ID))) && ((ActionUpdater.NextAction != null && matchingAction != ActionUpdater.NextAction) || ActionUpdater.NextAction == null))
+								if (_useActionHook?.Original != null && matchingAction.IsIntercepted && ((ActionUpdater.NextAction != null && matchingAction != ActionUpdater.NextAction) || ActionUpdater.NextAction == null))
 								{
 									if (!matchingAction.EnoughLevel)
 									{
@@ -182,11 +177,6 @@ namespace RotationSolver.Updaters
 									else
 									{
 										HandleInterceptedAction(matchingAction, actionID, macroTarget);
-										if (DataCenter.IsPvP && IsGuardAction(matchingAction.ID))
-										{
-											return false;
-										}
-
 										if (Service.Config.InterceptPassing)
 										{
 											return _useActionHook.Original(actionManager, actionType, actionID, targetObjectID, param, useType, pvp, isGroundTarget);
@@ -217,11 +207,6 @@ namespace RotationSolver.Updaters
 			}
 
 			return true;
-		}
-
-		private static bool IsGuardAction(uint id)
-		{
-			return id == (uint)ActionID.GuardPvP || id == (uint)ActionID.GuardPvP_29735;
 		}
 
 		private static bool ShouldInterceptAction(uint actionId)

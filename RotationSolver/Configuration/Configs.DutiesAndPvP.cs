@@ -271,7 +271,31 @@ internal partial class Configs
 	[JobConfig, UI("Use Guard below this HP",
 		Filter = DutySpecificPvP)]
 	[Range(0, 1, ConfigUnitType.Percent, 0.02f)]
-	private readonly float _healthForGuard = 0.15f;
+	private readonly float _healthForGuard = 0.25f;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("Guard before anything else",
+		Description = "When Guard is needed, use it immediately: before GCDs, outside the usual weave window, and by cancelling your own cast.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _pvpGuardPriority = true;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("Guard early when focused",
+		Description = "Use Guard before you reach the normal Guard HP when several enemies are attacking you at once.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _pvpGuardWhenFocused = true;
+
+	[Node("duties.pvp")]
+	[UI("Guard when focused below this HP", Filter = DutySpecificPvP)]
+	[Range(0.1f, 1f, ConfigUnitType.Percent, 0.01f)]
+	public float PvpGuardFocusHp { get; set; } = 0.60f;
+
+	[Node("duties.pvp")]
+	[UI("Attackers needed to count as focused",
+		Description = "Number of different enemies that attacked you in the last 2 seconds.",
+		Filter = DutySpecificPvP)]
+	[Range(2, 12, ConfigUnitType.None, 1f)]
+	public int PvpGuardFocusAttackers { get; set; } = 5;
 
 	[Node("duties.pvp")]
 	[ConditionBool, UI("Ignore time to kill in PvP", Filter = DutySpecificPvP)]
@@ -449,7 +473,20 @@ internal partial class Configs
 		Description = "Enemies below this HP% are not targeted by Marksman's Spite.",
 		Filter = DutySpecificPvP)]
 	[Range(0f, 0.5f, ConfigUnitType.Percent, 0.01f)]
-	public float MchPvPLimitBreakMinHp { get; set; } = 0.15f;
+	public float MchPvPLimitBreakFloorHp { get; set; } = 0.20f;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("MCH: skip limit break targets that will die first",
+		Description = "Marksman's Spite takes about 1.35s to land. Skip targets whose HP is dropping too fast, that are being focused, or that another Marksman's Spite is already aimed at, and prefer the target most likely to be alive and killable when it lands.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _mchPvPLimitBreakSkipDoomed = true;
+
+	[Node("duties.pvp")]
+	[UI("MCH: skip limit break at this many attackers",
+		Description = "Number of other attackers on the target in the last 2 seconds.",
+		Filter = DutySpecificPvP)]
+	[Range(2, 15, ConfigUnitType.None, 1f)]
+	public int MchPvPLimitBreakMaxAttackers { get; set; } = 5;
 
 	[Node("duties.pvp")]
 	[ConditionBool, UI("MCH: Eagle Eye Shot targets players only",
@@ -474,10 +511,10 @@ internal partial class Configs
 		Filter = DutySpecificPvP)]
 	private static readonly bool _pvpPreferInstantsToSecureKills = true;
 	[Node("duties.pvp")]
-	[ConditionBool, UI("Intercept Guard presses in PvP",
-		Description = "When you press Guard in PvP, RSR catches the press and uses Guard next, ahead of its own rotation. Other PvP presses are not intercepted.",
+	[ConditionBool, UI("Hold rotation after you press Guard in PvP",
+		Description = "Your Guard press always goes straight to the game. RSR then pauses briefly so it doesn't replace or break your Guard.",
 		Filter = DutySpecificPvP)]
-	private static readonly bool _interceptGuardInPvP = true;
+	private static readonly bool _pvpHoldAfterManualGuard = true;
 
 	#endregion
 }

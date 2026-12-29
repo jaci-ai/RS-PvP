@@ -157,7 +157,12 @@ public partial struct ActionTargetInfo
 		}
 
 		IBattleChara? target = null;
-		if (DataCenter.IsPvP && DataCenter.Job == ECommons.ExcelServices.Job.MCH
+		if (DataCenter.IsPvP && action.Info.ID == MchPvPWildfire.MarksmansSpiteId && commandTarget == null
+			&& Service.Config.MchPvPLimitBreakSkipDoomed)
+		{
+			target = MchPvPLimitBreak.Pick(targetsList);
+		}
+		else if (DataCenter.IsPvP && DataCenter.Job == ECommons.ExcelServices.Job.MCH
 			&& Service.Config.MchPvPWildfireLowestTarget && commandTarget == null
 			&& (ActionID)action.Info.ID == ActionID.WildfirePvP)
 		{
