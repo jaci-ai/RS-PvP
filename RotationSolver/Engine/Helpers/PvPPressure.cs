@@ -333,6 +333,12 @@ internal static class MchPvPLimitBreak
 			return false;
 		}
 
+		// Don't spend the limit break on someone our own Eagle Eye Shot just hit.
+		if (MchPvPEagleEye.WasUsedOnRecently(t))
+		{
+			return false;
+		}
+
 		if (Service.Config.MchPvPLimitBreakMinimumHp && PvPPressure.RawRatio(t) < Service.Config.MchPvPLimitBreakFloorHp)
 		{
 			return false;
@@ -402,6 +408,33 @@ internal static class MchPvPEagleEye
 			}
 		}
 		return best;
+	}
+
+	// Last enemy the local player used Eagle Eye Shot on, and when. Its damage may not show in HP yet.
+	private static ulong _lastTarget;
+	private static long _lastTick = long.MinValue / 2;
+	private const long RecentUseMs = 1000;
+
+	internal static void RecordUse(ulong targetId, bool fromEffect = false)
+	{
+		if (targetId == 0 || targetId == Player.Object?.GameObjectId)
+		{
+			return;
+		}
+
+		// The effect packet arrives after the use; don't restart the 1s window for a use already recorded.
+		if (fromEffect && targetId == _lastTarget && Environment.TickCount64 - _lastTick <= 2000)
+		{
+			return;
+		}
+
+		_lastTarget = targetId;
+		_lastTick = Environment.TickCount64;
+	}
+
+	internal static bool WasUsedOnRecently(IBattleChara t)
+	{
+		return _lastTarget != 0 && t.GameObjectId == _lastTarget && Environment.TickCount64 - _lastTick <= RecentUseMs;
 	}
 
 	internal static bool IsFinisherLikelySoon(float range)

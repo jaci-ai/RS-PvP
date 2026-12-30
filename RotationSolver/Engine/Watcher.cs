@@ -222,6 +222,12 @@ public static class Watcher
 			var tar = set.Target;
 
 			DataCenter.AddActionRec(action!.Value);
+			if (DataCenter.IsPvP && action.Value.RowId == (uint)ActionID.EagleEyeShotPvP && tar != null
+				&& DataCenter.Job == ECommons.ExcelServices.Job.MCH)
+			{
+				MchPvPEagleEye.RecordUse(tar.GameObjectId, fromEffect: true);
+			}
+
 			if (DataCenter.IsPvP && action.Value.RowId == (uint)ActionID.WildfirePvP && tar != null)
 			{
 				MchPvPWildfire.RecordWildfireUse(tar.GameObjectId);

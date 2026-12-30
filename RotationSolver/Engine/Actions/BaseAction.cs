@@ -330,6 +330,10 @@ public class BaseAction : IBaseAction
 		{
 			MchPvPLimitBreak.OnUse(used);
 		}
+		if (used && DataCenter.IsPvP && (ActionID)adjustId == ActionID.EagleEyeShotPvP && DataCenter.Job == ECommons.ExcelServices.Job.MCH)
+		{
+			MchPvPEagleEye.RecordUse(targetId);
+		}
 		if (used && DataCenter.IsPvP && adjustId == (uint)ActionID.WildfirePvP)
 		{
 			MchPvPWildfire.RecordWildfireUse(targetId);

@@ -441,7 +441,7 @@ internal partial class Configs
 		Description = "Enemies at or below this HP% count as finishable by Eagle Eye Shot.",
 		Filter = DutySpecificPvP)]
 	[Range(0.05f, 0.6f, ConfigUnitType.Percent, 0.01f)]
-	public float MchPvPEagleEyeFinisherHp { get; set; } = 0.35f;
+	public float MchPvPEagleEyeFinisherHp { get; set; } = 0.25f;
 
 	[Node("duties.pvp")]
 	[ConditionBool, UI("MCH: also use Eagle Eye Shot to build Wildfire",
