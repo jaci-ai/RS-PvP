@@ -47,6 +47,12 @@ public sealed class MCH_DefaultPvP : MachinistRotation
 		return LimitBreakPvP != null && TryUsePvPLimitBreak(LimitBreakPvP.Info.IsRealGCD, out act);
 	}
 
+	private protected override bool SelectPriorityPvPEagleEye(out IAction? act)
+	{
+		act = null;
+		return Service.Config.MchPvPSmartEagleEyeShot && TryFinishWithEagleEyeShot(out act);
+	}
+
 	private bool TryUsePvPLimitBreak(bool isGcdPass, out IAction? action)
 	{
 		action = null;

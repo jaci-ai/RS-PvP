@@ -59,14 +59,17 @@ internal static class CancelCastUpdater
 		var stopForGuard = DataCenter.IsPvP && !DataCenter.IsTargetOnly
 			&& DataCenter.CurrentRotation is CustomRotation rotation && rotation.WantsCastCancelForGuard();
 
-		// Only attack casts are cancelled for a limit break; Elixir and mounting are left alone.
-		var stopForLimitBreak = !stopForGuard && DataCenter.IsPvP && !DataCenter.IsTargetOnly
+		// Only attack casts are cancelled for a limit break or Eagle Eye finisher; Elixir and mounting are left alone.
+		var canCancelAttackCast = !stopForGuard && DataCenter.IsPvP && !DataCenter.IsTargetOnly
 			&& player.CastActionType == (byte)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action
 			&& player.CastActionId != (uint)ActionID.StandardissueElixirPvP
-			&& castTarget != null && castTarget.IsEnemy()
+			&& castTarget != null && castTarget.IsEnemy();
+		var stopForLimitBreak = canCancelAttackCast
 			&& DataCenter.CurrentRotation is CustomRotation lbRotation && lbRotation.WantsCastCancelForLimitBreak();
+		var stopForEagleEye = canCancelAttackCast && !stopForLimitBreak
+			&& DataCenter.CurrentRotation is CustomRotation eeRotation && eeRotation.WantsCastCancelForEagleEye();
 
-		if (stopForGuard || stopForLimitBreak || stopForDeadTarget || hasNoCastingStatus || tarHasRaise || tarHasGuard || bmrForceCancelCast || ShouldStopHealing(player))
+		if (stopForGuard || stopForLimitBreak || stopForEagleEye || stopForDeadTarget || hasNoCastingStatus || tarHasRaise || tarHasGuard || bmrForceCancelCast || ShouldStopHealing(player))
 		{
 			var uiState = UIState.Instance();
 			if (uiState != null)

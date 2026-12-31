@@ -498,7 +498,7 @@ internal partial class Configs
 		Description = "Enemies below this HP% are not targeted by Marksman's Spite.",
 		Filter = DutySpecificPvP)]
 	[Range(0f, 0.5f, ConfigUnitType.Percent, 0.01f)]
-	public float MchPvPLimitBreakFloorHp { get; set; } = 0.20f;
+	public float MchPvPLimitBreakFloorHp { get; set; } = 0.25f;
 
 	[Node("duties.pvp")]
 	[ConditionBool, UI("MCH: skip limit break targets that will die first",
@@ -508,10 +508,23 @@ internal partial class Configs
 
 	[Node("duties.pvp")]
 	[UI("MCH: skip limit break at this many attackers",
-		Description = "Number of other attackers on the target in the last 2 seconds.",
+		Description = "Number of other attackers on the target in the last 2 seconds, including in-flight and casting attacks.",
 		Filter = DutySpecificPvP)]
 	[Range(2, 15, ConfigUnitType.None, 1f)]
-	public int MchPvPLimitBreakMaxAttackers { get; set; } = 5;
+	public int MchPvPLimitBreakMaxAttackers { get; set; } = 3;
+
+	[Node("duties.pvp")]
+	[UI("MCH: skip limit break below projected HP",
+		Description = "Skip Marksman's Spite if the target's projected HP at landing (after recent drop and in-flight hits) is below this HP%.",
+		Filter = DutySpecificPvP)]
+	[Range(0.05f, 0.50f, ConfigUnitType.Percent, 0.01f)]
+	public float MchPvPLimitBreakMinProjectedHp { get; set; } = 0.25f;
+
+	[Node("duties.pvp")]
+	[ConditionBool, UI("Deprioritize enemy tanks in PvP",
+		Description = "Rank enemy tanks (PLD, WAR, DRK, GNB) below all non-tank enemies in PvP. Only engage a tank if it is killable (at or below the kill-priority threshold), or if it is attacking you with no non-tank targets in range. Marksman's Spite skips tanks unless killable.",
+		Filter = DutySpecificPvP)]
+	private static readonly bool _pvpDeprioritizeTanks = true;
 
 	[Node("duties.pvp")]
 	[ConditionBool, UI("MCH: Eagle Eye Shot targets players only",

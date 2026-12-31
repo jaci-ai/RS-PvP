@@ -11,6 +11,22 @@ internal static class PvPKillSecure
 		return target is IPlayerCharacter;
 	}
 
+	internal static bool IsEnemyTank(IBattleChara? target)
+	{
+		return target is IPlayerCharacter && target.IsJobCategory(JobRole.Tank);
+	}
+
+	internal static bool IsTankKillable(IBattleChara? target)
+	{
+		return target != null && target.MaxHp > 0 && target.CurrentHp > 0 && !target.IsDead
+			&& PvPPressure.RawRatio(target) <= Service.Config.PvPKillPriorityThreshold;
+	}
+
+	internal static bool IsTankLimitBreakKillable(IBattleChara? target)
+	{
+		return IsTankKillable(target) && target!.CurrentHp <= 32000;
+	}
+
 	internal static bool LimitBreakPlayersOnly =>
 		DataCenter.IsPvP && Service.Config.PvpLimitBreakPlayersOnly;
 

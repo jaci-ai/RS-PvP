@@ -738,17 +738,53 @@ public partial struct ActionTargetInfo
 				return null;
 			}
 
+			var sort = commandTargeting.HasValue || IsSortType(effectiveType) ? effectiveType : ToTargetType(DataCenter.TargetingType);
+
 			if (DataCenter.IsPvP)
 			{
 				var killThreshold = Service.Config.PvPKillPriorityThreshold;
+				if (Service.Config.PvpDeprioritizeTanks)
+				{
+					var nonTankKill = MinBy(battleChara, LowHpPercentCompare,
+						c => c.MaxHp > 0 && HpPercent(c) <= killThreshold && !PvPKillSecure.IsEnemyTank(c));
+					if (nonTankKill != null)
+					{
+						return nonTankKill;
+					}
+				}
+
 				var killTarget = MinBy(battleChara, LowHpPercentCompare, c => c.MaxHp > 0 && HpPercent(c) <= killThreshold);
 				if (killTarget != null)
 				{
 					return killTarget;
 				}
+
+				if (Service.Config.PvpDeprioritizeTanks)
+				{
+					List<IBattleChara> nonTanks = [];
+					List<IBattleChara> engagedTanks = [];
+					var manualTargetId = DataCenter.IsManual ? (Svc.Targets.Target?.GameObjectId ?? 0) : 0;
+					foreach (var c in battleChara)
+					{
+						if (!PvPKillSecure.IsEnemyTank(c))
+						{
+							nonTanks.Add(c);
+						}
+						else if (PvPPressure.IsAttackingPlayer(c) || (manualTargetId != 0 && c.GameObjectId == manualTargetId))
+						{
+							engagedTanks.Add(c);
+						}
+					}
+
+					if (nonTanks.Count > 0)
+					{
+						return PickByTargeting(nonTanks, sort);
+					}
+
+					return engagedTanks.Count > 0 ? PickByTargeting(engagedTanks, sort) : null;
+				}
 			}
 
-			var sort = commandTargeting.HasValue || IsSortType(effectiveType) ? effectiveType : ToTargetType(DataCenter.TargetingType);
 			return PickByTargeting(battleChara, sort);
 		}
 

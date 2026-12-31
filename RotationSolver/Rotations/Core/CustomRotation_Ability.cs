@@ -669,6 +669,56 @@ public partial class CustomRotation
 		return false;
 	}
 
+	// Eagle Eye Shot finisher ahead of GCDs, behind Guard, Purify, Recuperate, and Limit Break.
+	private bool TryPriorityPvPEagleEye(out IAction? act)
+	{
+		act = null;
+		if (!MchPvPEagleEye.PriorityReady || !CanPrioritizePvPLimitBreak())
+		{
+			return false;
+		}
+
+		if (!SelectPriorityPvPEagleEye(out act) || act == null)
+		{
+			act = null;
+			return false;
+		}
+
+		if (TryPvPEmergency(out _))
+		{
+			act = null;
+			return false;
+		}
+
+		MchPvPEagleEye.SetUrgent(act.ID);
+		return true;
+	}
+
+	private protected virtual bool SelectPriorityPvPEagleEye(out IAction? act)
+	{
+		act = null;
+		return false;
+	}
+
+	internal bool WantsCastCancelForEagleEye()
+	{
+		if (!MchPvPEagleEye.PriorityReady || !IsEnabled || !CanPrioritizePvPLimitBreak())
+		{
+			return false;
+		}
+
+		IBaseAction.ResetOverrides();
+		IBaseAction.IgnoreClipping = true;
+		try
+		{
+			return SelectPriorityPvPEagleEye(out var act) && act != null && MchPvPEagleEye.TryBeginCastCancel();
+		}
+		finally
+		{
+			IBaseAction.ResetOverrides();
+		}
+	}
+
 	internal bool WantsCastCancelForLimitBreak()
 	{
 		if (!MchPvPLimitBreak.PriorityReady || !IsEnabled || !CanPrioritizePvPLimitBreak())

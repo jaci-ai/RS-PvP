@@ -12,13 +12,16 @@ namespace RotationSolver.Engine.Helpers;
 internal static class PvPPressure
 {
 	private const long AttackerWindowMs = 2000;
-	private const long DropWindowMs = 1000;
+	private const long DropWindowMs = 2000;
+	private const long InFlightWindowMs = 1300;
+	private const long PlayerAttackWindowMs = 3000;
 	private const long IncomingLimitBreakMs = 1400;
 	private const byte StartComboMarker = 0x1B;
 
 	private sealed class Entry
 	{
 		public readonly Dictionary<ulong, long> Attackers = [];
+		public readonly Dictionary<ulong, (long Tick, float EstDrop)> InFlight = [];
 		public readonly List<(long Tick, float Ratio)> Samples = [];
 		public ulong LimitBreakSource;
 		public long LimitBreakTick = long.MinValue / 2;
@@ -81,17 +84,33 @@ internal static class PvPPressure
 					_threatUntil = now + 2000;
 				}
 
-				var attack = false;
+				var canHostile = action.CanTargetHostile && !friendlyOnly;
+				var hasDmg = false;
+				var hasStart = false;
+				var hasDebuff = false;
+				var isEmpty = true;
 				for (var i = 0; i < 8; i++)
 				{
 					var type = (byte)effect[i].type;
-					if (type is 3 or 5 or 6 || (type == StartComboMarker && !friendlyOnly))
+					if (type != 0)
 					{
-						attack = true;
-						break;
+						isEmpty = false;
+					}
+					if (type is 3 or 5 or 6)
+					{
+						hasDmg = true;
+					}
+					else if (type == StartComboMarker && !friendlyOnly)
+					{
+						hasStart = true;
+					}
+					else if (type is 0x0E or 0x0F && canHostile)
+					{
+						hasDebuff = true;
 					}
 				}
 
+				var attack = hasDmg || hasStart || hasDebuff || (isEmpty && canHostile);
 				if (!attack)
 				{
 					continue;
@@ -99,6 +118,15 @@ internal static class PvPPressure
 
 				var e = Get(target);
 				e.Attackers[source] = now;
+				if (hasDmg)
+				{
+					e.InFlight.Remove(source);
+				}
+				else if ((isEmpty && canHostile) || hasStart)
+				{
+					var est = action.ActionCategory.RowId == (uint)ActionCate.LimitBreak_15 ? 0.45f : 0.10f;
+					e.InFlight[source] = (now, est);
+				}
 				if (action.RowId == MchPvPWildfire.MarksmansSpiteId && (byte)effect[0].type == StartComboMarker && effect[1].type == 0)
 				{
 					e.LimitBreakSource = source;
@@ -135,11 +163,26 @@ internal static class PvPPressure
 		}
 		_lastSample = now;
 
+		var actionSheet = Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.Action>();
 		foreach (var obj in Svc.Objects)
 		{
 			if (obj is IPlayerCharacter pc && pc.MaxHp > 0)
 			{
 				Sample(pc, now);
+				if (pc.IsCasting && pc.CastTargetObjectId != 0 && pc.CastTargetObjectId != pc.GameObjectId
+					&& pc.CastTargetObjectId < 0x40000000 && actionSheet != null)
+				{
+					var castAction = actionSheet.GetRowOrDefault(pc.CastActionId);
+					if (castAction is { CanTargetHostile: true })
+					{
+						var ce = Get(pc.CastTargetObjectId);
+						ce.Attackers[pc.GameObjectId] = now;
+						if (!ce.InFlight.TryGetValue(pc.GameObjectId, out var prev) || now - prev.Tick > InFlightWindowMs)
+						{
+							ce.InFlight[pc.GameObjectId] = (now, 0.10f);
+						}
+					}
+				}
 			}
 		}
 	}
@@ -152,6 +195,7 @@ internal static class PvPPressure
 		{
 			e.Samples.Clear();
 			e.Attackers.Clear();
+			e.InFlight.Clear();
 			return e;
 		}
 
@@ -191,19 +235,57 @@ internal static class PvPPressure
 		return count;
 	}
 
-	internal static float RecentDrop(IBattleChara c)
+	internal static float RecentDrop(IBattleChara c, long windowMs = 1500)
 	{
-		var e = Sample(c, Environment.TickCount64);
+		var now = Environment.TickCount64;
+		var e = Sample(c, now);
 		var ratio = RawRatio(c);
 		var peak = ratio;
-		foreach (var (_, r) in e.Samples)
+		foreach (var (tick, r) in e.Samples)
 		{
-			if (r > peak)
+			if (now - tick <= windowMs && r > peak)
 			{
 				peak = r;
 			}
 		}
 		return peak - ratio;
+	}
+
+	internal static float InFlightDrop(IBattleChara c, long windowMs = InFlightWindowMs)
+	{
+		if (!_entries.TryGetValue(c.GameObjectId, out var e) || e.InFlight.Count == 0)
+		{
+			return 0f;
+		}
+
+		var now = Environment.TickCount64;
+		var total = 0f;
+		foreach (var (_, (tick, est)) in e.InFlight)
+		{
+			if (now - tick <= windowMs)
+			{
+				total += est;
+			}
+		}
+		return total;
+	}
+
+	internal static bool IsAttackingPlayer(IBattleChara? attacker)
+	{
+		var player = Player.Object;
+		if (attacker == null || player == null)
+		{
+			return false;
+		}
+
+		if (attacker.TargetObjectId == player.GameObjectId)
+		{
+			return true;
+		}
+
+		return _entries.TryGetValue(player.GameObjectId, out var pe)
+			&& pe.Attackers.TryGetValue(attacker.GameObjectId, out var tick)
+			&& Environment.TickCount64 - tick <= PlayerAttackWindowMs;
 	}
 
 	internal static bool HasIncomingLimitBreak(IBattleChara c, ulong exclude)
@@ -222,9 +304,8 @@ internal static class PvPPressure
 
 internal static class MchPvPLimitBreak
 {
-	// Marksman's Spite lands about 1.35s after it is fired.
-	private const float DropWeight = 0.75f;
-	private const float MinProjectedHp = 0.15f;
+	// Marksman's Spite lands about 1.34s after it is fired.
+	private const float DropWeight = 0.85f;
 	private const float IdealProjectedHp = 0.40f;
 
 	private static long _usedUntil;
@@ -312,7 +393,7 @@ internal static class MchPvPLimitBreak
 
 	internal static float Projected(IBattleChara t)
 	{
-		return PvPPressure.RawRatio(t) - (DropWeight * PvPPressure.RecentDrop(t));
+		return PvPPressure.RawRatio(t) - (DropWeight * PvPPressure.RecentDrop(t, 1500)) - PvPPressure.InFlightDrop(t, 1300);
 	}
 
 	internal static bool IsValidTarget(IBattleChara? t)
@@ -323,6 +404,12 @@ internal static class MchPvPLimitBreak
 		}
 
 		if (PvPKillSecure.LimitBreakPlayersOnly && !MchPvPWildfire.IsPlayer(t))
+		{
+			return false;
+		}
+
+		if (Service.Config.PvpDeprioritizeTanks && PvPKillSecure.IsEnemyTank(t)
+			&& !PvPKillSecure.IsTankLimitBreakKillable(t))
 		{
 			return false;
 		}
@@ -347,7 +434,7 @@ internal static class MchPvPLimitBreak
 		if (Service.Config.MchPvPLimitBreakSkipDoomed)
 		{
 			var me = Player.Object?.GameObjectId ?? 0;
-			if (Projected(t) < MinProjectedHp
+			if (Projected(t) < Service.Config.MchPvPLimitBreakMinProjectedHp
 				|| PvPPressure.Attackers(t, me) >= Service.Config.MchPvPLimitBreakMaxAttackers
 				|| PvPPressure.HasIncomingLimitBreak(t, me))
 			{
@@ -391,10 +478,90 @@ internal static class MchPvPEagleEye
 		return t != null && PvPPressure.IsAlive(t) && MchPvPWildfire.IsAttackable(t) && !PvPChiten.ShouldAvoid(t);
 	}
 
+	private const float EagleEyeDropWeight = 0.50f;
+	private const float EagleEyeDeadCutoff = -0.15f;
+
+	private static long _usedUntil;
+	private static long _firstFail;
+	private static long _backoffUntil;
+	private static long _lastCancel;
+	private static uint _urgentId;
+
+	internal static bool PriorityReady
+	{
+		get
+		{
+			var now = Environment.TickCount64;
+			return DataCenter.IsPvP && Service.Config.MchPvPSmartEagleEyeShot && now >= _usedUntil && now >= _backoffUntil;
+		}
+	}
+
+	internal static void SetUrgent(uint id)
+	{
+		_urgentId = id;
+	}
+
+	internal static bool IsUrgent(IAction? action)
+	{
+		return action != null && _urgentId != 0 && action.ID == _urgentId && PriorityReady;
+	}
+
+	internal static void OnUse(bool used)
+	{
+		var now = Environment.TickCount64;
+		if (used)
+		{
+			_usedUntil = now + 800;
+			_firstFail = 0;
+		}
+		else if (_firstFail == 0 || now - _firstFail > 2500)
+		{
+			_firstFail = now;
+		}
+		else if (now - _firstFail > 600)
+		{
+			_firstFail = 0;
+			_backoffUntil = now + 1200;
+		}
+	}
+
+	internal static unsafe bool TryBeginCastCancel()
+	{
+		var now = Environment.TickCount64;
+		var am = ActionManager.Instance();
+		if (now - _lastCancel < 1500 || am == null)
+		{
+			return false;
+		}
+
+		var status = (ActionStatus)am->GetActionStatus(ActionType.Action, (uint)ActionID.EagleEyeShotPvP);
+		if (Array.IndexOf(ConfigurationHelper.BadStatus, status) >= 0)
+		{
+			return false;
+		}
+
+		_lastCancel = now;
+		return true;
+	}
+
+	// Eagle Eye Shot lands ~0.62s after it is fired.
+	internal static float Projected(IBattleChara t)
+	{
+		return PvPPressure.RawRatio(t) - (EagleEyeDropWeight * PvPPressure.RecentDrop(t, 1000)) - PvPPressure.InFlightDrop(t, 1000);
+	}
+
+	internal static bool IsDoomedBeforeLanding(IBattleChara t)
+	{
+		return Projected(t) <= EagleEyeDeadCutoff;
+	}
+
 	// Focused targets are welcome: taking the kill from other attackers is intended.
+	// Only skip targets already predicted dead before the ~0.62s landing.
 	internal static bool IsFinisher(IBattleChara? t)
 	{
-		return IsAlive(t) && MchPvPWildfire.IsPlayer(t) && PvPPressure.RawRatio(t) <= Service.Config.MchPvPEagleEyeFinisherHp;
+		return IsAlive(t) && MchPvPWildfire.IsPlayer(t)
+			&& PvPPressure.RawRatio(t) <= Service.Config.MchPvPEagleEyeFinisherHp
+			&& !IsDoomedBeforeLanding(t!);
 	}
 
 	internal static IBattleChara? Pick(List<IBattleChara> targets)
@@ -402,7 +569,7 @@ internal static class MchPvPEagleEye
 		IBattleChara? best = null;
 		foreach (var t in targets)
 		{
-			if (IsAlive(t) && (best == null || t.CurrentHp < best.CurrentHp))
+			if (IsAlive(t) && !IsDoomedBeforeLanding(t) && (best == null || t.CurrentHp < best.CurrentHp))
 			{
 				best = t;
 			}

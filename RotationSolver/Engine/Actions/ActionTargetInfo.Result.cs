@@ -188,8 +188,11 @@ public partial struct ActionTargetInfo
 
 				var candidatePlayer = candidate is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter;
 				var targetPlayer = target is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter;
-				if ((candidatePlayer && !targetPlayer)
-					|| (candidatePlayer == targetPlayer && candidate.GetHealthRatio() < target.GetHealthRatio()))
+				var candidateNonTank = candidatePlayer && (!Service.Config.PvpDeprioritizeTanks || !PvPKillSecure.IsEnemyTank(candidate));
+				var targetNonTank = targetPlayer && (!Service.Config.PvpDeprioritizeTanks || !PvPKillSecure.IsEnemyTank(target));
+				if ((candidateNonTank && !targetNonTank)
+					|| (candidateNonTank == targetNonTank && candidatePlayer && !targetPlayer)
+					|| (candidateNonTank == targetNonTank && candidatePlayer == targetPlayer && candidate.GetHealthRatio() < target.GetHealthRatio()))
 				{
 					target = candidate;
 				}

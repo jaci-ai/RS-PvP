@@ -280,6 +280,7 @@ public partial class CustomRotation
 
 			IBaseAction.TargetOverride = null;
 			MchPvPLimitBreak.SetUrgent(0);
+			MchPvPEagleEye.SetUrgent(0);
 
 			if (TryPriorityPvPGuard(out var guard))
 			{
@@ -289,6 +290,11 @@ public partial class CustomRotation
 			if (TryPriorityPvPLimitBreak(out var limitBreak))
 			{
 				return limitBreak;
+			}
+
+			if (TryPriorityPvPEagleEye(out var eagleEye))
+			{
+				return eagleEye;
 			}
 
 			gcdAction = GCD();

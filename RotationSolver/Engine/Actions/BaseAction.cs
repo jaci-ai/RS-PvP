@@ -305,10 +305,13 @@ public class BaseAction : IBaseAction
 			}
 
 			if ((ActionID)ID == ActionID.EagleEyeShotPvP && DataCenter.Job == ECommons.ExcelServices.Job.MCH
-				&& Service.Config.MchPvPSmartEagleEyeShot && DataCenter.CommandNextAction?.ID != ID
-				&& !MchPvPEagleEye.IsAlive(Svc.Objects.SearchById(targetId) as IBattleChara))
+				&& Service.Config.MchPvPSmartEagleEyeShot && DataCenter.CommandNextAction?.ID != ID)
 			{
-				return false;
+				var live = Svc.Objects.SearchById(targetId) as IBattleChara;
+				if (MchPvPEagleEye.IsUrgent(this) ? !MchPvPEagleEye.IsFinisher(live) : !MchPvPEagleEye.IsAlive(live))
+				{
+					return false;
+				}
 			}
 
 			if (PvPGuard.IsGuard(ID) && adjustId != (uint)ActionID.GuardPvP && DataCenter.CommandNextAction?.ID != ID)
@@ -330,9 +333,13 @@ public class BaseAction : IBaseAction
 		{
 			MchPvPLimitBreak.OnUse(used);
 		}
-		if (used && DataCenter.IsPvP && (ActionID)adjustId == ActionID.EagleEyeShotPvP && DataCenter.Job == ECommons.ExcelServices.Job.MCH)
+		if (DataCenter.IsPvP && (ActionID)ID == ActionID.EagleEyeShotPvP && DataCenter.Job == ECommons.ExcelServices.Job.MCH)
 		{
-			MchPvPEagleEye.RecordUse(targetId);
+			MchPvPEagleEye.OnUse(used);
+			if (used)
+			{
+				MchPvPEagleEye.RecordUse(targetId);
+			}
 		}
 		if (used && DataCenter.IsPvP && adjustId == (uint)ActionID.WildfirePvP)
 		{

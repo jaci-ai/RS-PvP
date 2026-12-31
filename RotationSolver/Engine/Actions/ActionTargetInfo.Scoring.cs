@@ -81,6 +81,22 @@ public partial struct ActionTargetInfo
 			}
 		}
 
+		if (DataCenter.IsPvP && !action.Setting.IsFriendly && Service.Config.PvpDeprioritizeTanks)
+		{
+			List<IBattleChara> nonTankTargets = [];
+			foreach (var t in targets)
+			{
+				if (!PvPKillSecure.IsEnemyTank(t))
+				{
+					nonTankTargets.Add(t);
+				}
+			}
+			if (nonTankTargets.Count > 0)
+			{
+				targets = nonTankTargets;
+			}
+		}
+
 		List<IBattleChara> best = [];
 		var bestCount = minCount;
 

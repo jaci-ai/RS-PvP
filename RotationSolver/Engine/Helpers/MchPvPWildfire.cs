@@ -79,6 +79,40 @@ internal static class MchPvPWildfire
 				targets.RemoveAt(i);
 			}
 		}
+
+		if (Service.Config.PvpDeprioritizeTanks)
+		{
+			var anyNonTank = false;
+			foreach (var candidate in targets)
+			{
+				if (!PvPKillSecure.IsEnemyTank(candidate))
+				{
+					anyNonTank = true;
+					break;
+				}
+			}
+
+			if (anyNonTank)
+			{
+				for (var i = targets.Count - 1; i >= 0; i--)
+				{
+					if (PvPKillSecure.IsEnemyTank(targets[i]))
+					{
+						targets.RemoveAt(i);
+					}
+				}
+			}
+			else
+			{
+				for (var i = targets.Count - 1; i >= 0; i--)
+				{
+					if (!PvPKillSecure.IsTankKillable(targets[i]) && !PvPPressure.IsAttackingPlayer(targets[i]))
+					{
+						targets.RemoveAt(i);
+					}
+				}
+			}
+		}
 	}
 
 	internal static bool IsGuarded(IBattleChara target)
