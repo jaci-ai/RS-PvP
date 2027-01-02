@@ -308,7 +308,7 @@ public class BaseAction : IBaseAction
 				&& Service.Config.MchPvPSmartEagleEyeShot && DataCenter.CommandNextAction?.ID != ID)
 			{
 				var live = Svc.Objects.SearchById(targetId) as IBattleChara;
-				if (MchPvPEagleEye.IsUrgent(this) ? !MchPvPEagleEye.IsFinisher(live) : !MchPvPEagleEye.IsAlive(live))
+				if (!MchPvPEagleEye.IsAlive(live))
 				{
 					return false;
 				}

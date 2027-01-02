@@ -66,7 +66,9 @@ internal static class CancelCastUpdater
 			&& castTarget != null && castTarget.IsEnemy();
 		var stopForLimitBreak = canCancelAttackCast
 			&& DataCenter.CurrentRotation is CustomRotation lbRotation && lbRotation.WantsCastCancelForLimitBreak();
+		// Never cancel Marksman's Spite for Eagle Eye. The limit break keeps its own cast.
 		var stopForEagleEye = canCancelAttackCast && !stopForLimitBreak
+			&& player.CastActionId != MchPvPWildfire.MarksmansSpiteId
 			&& DataCenter.CurrentRotation is CustomRotation eeRotation && eeRotation.WantsCastCancelForEagleEye();
 
 		if (stopForGuard || stopForLimitBreak || stopForEagleEye || stopForDeadTarget || hasNoCastingStatus || tarHasRaise || tarHasGuard || bmrForceCancelCast || ShouldStopHealing(player))

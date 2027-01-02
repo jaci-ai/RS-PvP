@@ -557,11 +557,12 @@ internal static class MchPvPEagleEye
 
 	// Focused targets are welcome: taking the kill from other attackers is intended.
 	// Only skip targets already predicted dead before the ~0.62s landing.
+	// Dec 29 behavior (7.5.8.39): a living enemy player at or below the finisher HP is a finisher.
+	// Do not skip targets predicted to die before the shot lands; Jaci wants the attempt.
 	internal static bool IsFinisher(IBattleChara? t)
 	{
 		return IsAlive(t) && MchPvPWildfire.IsPlayer(t)
-			&& PvPPressure.RawRatio(t) <= Service.Config.MchPvPEagleEyeFinisherHp
-			&& !IsDoomedBeforeLanding(t!);
+			&& PvPPressure.RawRatio(t) <= Service.Config.MchPvPEagleEyeFinisherHp;
 	}
 
 	internal static IBattleChara? Pick(List<IBattleChara> targets)
@@ -569,7 +570,7 @@ internal static class MchPvPEagleEye
 		IBattleChara? best = null;
 		foreach (var t in targets)
 		{
-			if (IsAlive(t) && !IsDoomedBeforeLanding(t) && (best == null || t.CurrentHp < best.CurrentHp))
+			if (IsAlive(t) && (best == null || t.CurrentHp < best.CurrentHp))
 			{
 				best = t;
 			}
